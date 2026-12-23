@@ -1,0 +1,6 @@
+node_modules/
+dist/
+release/
+sheets/
+*.log
+dist-lab/

@@ -1,0 +1,52 @@
+{
+  "name": "noor-armory",
+  "productName": "NoorArmory",
+  "version": "0.1.0",
+  "description": "Procedural 3D weapon and attachment generator for game developers",
+  "author": "Bad Ideas Works",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "node tools/dev.cjs",
+    "dev:web": "vite",
+    "build": "tsc -p . && vite build",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "sheets": "node tools/sheets.cjs all",
+    "thumbs": "node tools/thumbs.cjs",
+    "smoke": "npm run build && electron tools/smoke.cjs",
+    "examples": "tsx tools/examples.ts",
+    "dist": "npm run build && electron-builder"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "gltf-validator": "^2.0.0-dev.3.10",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.1"
+  },
+  "build": {
+    "appId": "works.badideas.noorarmory",
+    "productName": "NoorArmory",
+    "directories": { "output": "release" },
+    "files": ["dist/**", "electron/**", "build/icon.png", "package.json"],
+    "fileAssociations": [{ "ext": "armory", "name": "NoorArmory project" }],
+    "win": { "target": ["nsis", "portable"] },
+    "electronLanguages": ["en-US"]
+  }
+}

@@ -1,0 +1,67 @@
+/** Making recipes: from a style, by dice, and from files. */
+import { ATTACHMENTS, WEAPONS } from './catalog';
+import { assemble, fits, optionsFor, styleOf } from './assemble';
+import { hashText, lerp, Rng } from './rng';
+import type { AttachmentInst, Params, Recipe } from './types';
+
+const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+export function makeRecipe(type: string, style?: string, seed = 1): Recipe {
+  const d = WEAPONS[type]; if (!d) throw new Error('Unknown weapon type: ' + type);
+  const sid = style && d.styles[style] ? style : Object.keys(d.styles)[0], s = d.styles[sid], attachments: Record<string, AttachmentInst> = {};
+  for (const [k, a] of Object.entries(s.loadout ?? {})) attachments[k] = typeof a === 'string' ? { type: a } : copy(a);
+  return { version: 1, name: s.label, type, style: sid, seed, params: {}, mats: {}, wear: 0.35, dirt: 0.2, detail: 'mid', attachments };
+}
+
+/** same type, style and seed -> the same weapon, always */
+export function randomRecipe(seed: number, type?: string, style?: string): Recipe {
+  const R = new Rng(hashText('armory') ^ seed), t = type ?? R.pick(Object.keys(WEAPONS)), d = WEAPONS[t], r = makeRecipe(t, style ?? R.pick(Object.keys(d.styles)), seed), s = styleOf(d, r.style);
+  const p: Params = {};
+  for (const q of d.params) {
+    if (s.fixed?.includes(q.id)) { R.next(); continue; }
+    const base = s.params?.[q.id] ?? q.def, x = R.next();
+    // sliders move around the style's own value, so a rapier stays a rapier; choices mostly stay put
+    if (q.options) { if (x > 0.8) p[q.id] = Math.floor(((x - 0.8) / 0.2) * q.options.length * 0.999); }
+    else { const span = (q.max - q.min) * 0.22, v = base + (x * 2 - 1) * span, st = q.step ?? (q.max - q.min) / 200; p[q.id] = +Math.min(q.max, Math.max(q.min, Math.round(v / st) * st)).toFixed(5); }
+  }
+  r.params = p; r.wear = +R.range(0.1, 0.8).toFixed(2); r.dirt = +R.range(0.05, 0.5).toFixed(2);
+  // attachments: walk the mounts twice, because an attachment can bring its own mounts
+  for (let pass = 0; pass < 2; pass++) for (const m of assemble(r).mounts) {
+    if (m.item || r.attachments[m.path] || !R.chance(MUST.has(m.kind) ? 1 : 0.3)) continue;
+    const list = optionsFor(m, d, r.style); if (list.length) r.attachments[m.path] = { type: R.pick(list).id, slide: +lerp(0.15, 0.85, R.next()).toFixed(2) };
+  }
+  return prune(r);
+}
+const MUST = new Set(['mag', 'mag_pistol', 'stock', 'pommel', 'nock']);
+
+/** throws out attachments that do not fit any more, for example after switching style */
+export function prune(r: Recipe): Recipe {
+  for (let i = 0; i < 4; i++) { const lost = assemble(r).dropped; if (!lost.length) break; for (const k of lost) delete r.attachments[k]; }
+  return r;
+}
+/** keeps what still fits when the style changes and fills the rest from the new style's loadout */
+export function restyle(r: Recipe, style: string): Recipe {
+  const next = makeRecipe(r.type, style, r.seed), d = WEAPONS[r.type];
+  next.wear = r.wear; next.dirt = r.dirt; next.detail = r.detail;
+  const mounts = new Map(assemble(next).mounts.map(m => [m.path, m]));
+  const came = makeRecipe(r.type, r.style).attachments; // what the old style brought along makes way, what was chosen by hand stays
+  for (const [k, a] of Object.entries(r.attachments)) { const m = mounts.get(k), def = ATTACHMENTS[a.type]; if (m && (!next.attachments[k] || a.type !== came[k]?.type) && def && fits(def, m, d, style)) next.attachments[k] = a; }
+  return prune(next);
+}
+
+/** checks a file that came from outside. Unknown parts are dropped with a note instead of failing. */
+export function readRecipe(text: string): { recipe: Recipe; notes: string[] } {
+  const x = JSON.parse(text), notes: string[] = [];
+  if (!x || typeof x !== 'object' || x.version !== 1 || typeof x.type !== 'string') throw new Error('This is not a NoorArmory project.');
+  const d = WEAPONS[x.type]; if (!d) throw new Error(`This project uses a weapon type this version does not know: ${x.type}`);
+  if (!d.styles[x.style]) notes.push('Its style is unknown, so the default style is used.');
+  const base = makeRecipe(x.type, x.style), num = (v: unknown, f: number) => (typeof v === 'number' && Number.isFinite(v) ? v : f);
+  const nums = (o: unknown): Params => Object.fromEntries(Object.entries((o ?? {}) as object).filter(([, v]) => typeof v === 'number' && Number.isFinite(v)));
+  const matsOf = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, { type?: string; color?: string; wear?: number }>).filter(([, m]) => m && typeof m.type === 'string' && m.type in MATS && /^#[0-9a-f]{6}$/i.test(m.color ?? '')).map(([k, m]) => [k, { type: m.type!, color: m.color!, ...(typeof m.wear === 'number' ? { wear: m.wear } : {}) }]));
+  const attachments: Record<string, AttachmentInst> = {};
+  for (const [k, a] of Object.entries((x.attachments ?? {}) as Record<string, AttachmentInst>)) { if (!a || !ATTACHMENTS[a.type]) { notes.push(`Unknown attachment left out: ${a?.type ?? k}`); continue; } attachments[k] = { type: a.type, slide: num(a.slide, 0.5), params: nums(a.params), mats: matsOf(a.mats) }; }
+  const recipe: Recipe = { ...base, name: String(x.name ?? base.name).slice(0, 80), seed: num(x.seed, 1) >>> 0, params: nums(x.params), mats: matsOf(x.mats), wear: Math.min(1, Math.max(0, num(x.wear, 0.35))), dirt: Math.min(1, Math.max(0, num(x.dirt, 0.2))), detail: ['low', 'mid', 'high'].includes(x.detail) ? x.detail : 'mid', attachments };
+  const lost = assemble(recipe).dropped; if (lost.length) notes.push(`These attachments no longer fit and were removed: ${lost.join(', ')}`);
+  return { recipe: prune(recipe), notes };
+}
+import { MATERIALS as MATS } from './materials';

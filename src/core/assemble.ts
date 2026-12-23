@@ -1,0 +1,81 @@
+/** Recipe -> Model: runs the build functions, hangs attachments on mounts and works out where every node ends up. */
+import { Matrix4 } from 'three';
+import { ATTACHMENTS, WEAPONS } from './catalog';
+import { Builder, vecMatrix, type Mesh } from './mesh';
+import { clamp, hashText, lerp, Rng } from './rng';
+import type { AttachmentDef, AttachmentInst, BuildCtx, MatInst, Model, ModelNode, MountDef, Params, Recipe, ResolvedMount, StyleDef, WeaponDef } from './types';
+
+const defaults = (list: { id: string; def: number }[]): Params => Object.fromEntries(list.map(p => [p.id, p.def]));
+const clampParams = (d: { params: { id: string; min: number; max: number }[] }, p: Params) => { for (const q of d.params) p[q.id] = clamp(p[q.id], q.min, q.max); return p; };
+export const styleOf = (d: WeaponDef, id: string): StyleDef => d.styles[id] ?? Object.values(d.styles)[0];
+export const weaponParams = (d: WeaponDef, r: Pick<Recipe, 'style' | 'params'>): Params => clampParams(d, { ...defaults(d.params), ...styleOf(d, r.style).params, ...r.params });
+export const weaponMats = (d: WeaponDef, r: Pick<Recipe, 'style' | 'mats'>): Record<string, MatInst> => ({ ...Object.fromEntries(Object.entries(d.slots).map(([k, s]) => [k, s.mat])), ...styleOf(d, r.style).mats, ...r.mats });
+export const attachmentParams = (d: AttachmentDef, a: AttachmentInst): Params => clampParams(d, { ...defaults(d.params), ...a.params });
+export const attachmentMats = (d: AttachmentDef, a: AttachmentInst) => ({ ...Object.fromEntries(Object.entries(d.slots).map(([k, s]) => [k, s.mat])), ...a.mats });
+
+/** may this attachment go on this mount of this weapon? */
+export function fits(a: AttachmentDef, m: MountDef & { world?: Matrix4 }, d: WeaponDef, style: string) {
+  const up = m.world ? m.world.elements[5] : 1; // how far the mount's own "up" points up on the weapon
+  if (a.facing && (m.kind === 'rail' || m.kind === 'slot') && (a.facing === 'up' ? up < 0.5 : up > -0.5)) return false;
+  return a.fits.includes(m.kind) && (!a.eras || a.eras.includes(styleOf(d, style).era)) && (!a.when || a.when(m.host ?? {}));
+}
+export const optionsFor = (m: MountDef & { world?: Matrix4 }, d: WeaponDef, style: string) => Object.values(ATTACHMENTS).filter(a => fits(a, m, d, style));
+
+/** where along its rail an attachment sits; long ones stop before the end */
+export function slidePos(m: MountDef, slide: number, length: number) {
+  if (!m.range) return 0; const [a, b] = m.range, h = Math.min(length, b - a) / 2;
+  const t = lerp(a + h, b - h, clamp(slide, 0, 1));
+  return m.kind === 'rail' ? clamp(Math.round(t / 0.01) * 0.01, Math.min(a + h, b - h), Math.max(a + h, b - h)) : t; // rails click into 10 mm slots
+}
+
+export interface AssembleOptions { /** leave the attachments off but keep their mounts */ bare?: boolean }
+export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
+  const def = WEAPONS[recipe.type]; if (!def) throw new Error('Unknown weapon type: ' + recipe.type);
+  const nodes: ModelNode[] = [], mounts: ResolvedMount[] = [], used = new Set<string>();
+  const mats: Model['mats'] = { '': weaponMats(def, recipe) }, model: Model = { recipe, def, nodes, mounts, mats, dropped: [] };
+
+  const node = (n: Omit<ModelNode, 'world'>) => { nodes.push({ ...n, world: n.parent < 0 ? n.matrix.clone() : nodes[n.parent].world.clone().multiply(n.matrix) }); return nodes.length - 1; };
+  /** builds a weapon or attachment into the node `self`, then whatever hangs on it */
+  const run = (self: number, owner: string, build: (c: BuildCtx) => void, p: Params, host: Record<string, number>, seedText: string) => {
+    const g = new Builder(recipe.detail), mine: MountDef[] = [], prefix = owner ? owner.replace(/\//g, '_') + '_' : '';
+    build({
+      g, p, host, style: recipe.style, rng: new Rng(hashText(seedText) ^ recipe.seed),
+      part(name, pivot, fn) { const b = new Builder(recipe.detail); fn(b); if (b.mesh.tri.length) node({ name: prefix + name, owner, parent: self, matrix: vecMatrix(pivot), mesh: b.mesh, kind: 'part' }); },
+      mount(m) { mine.push(m); },
+      anchor(id, pos, rot) { node({ name: prefix + id, owner, parent: self, matrix: vecMatrix(pos, rot), kind: 'anchor' }); },
+    });
+    if (g.mesh.tri.length) nodes[self].mesh = g.mesh as Mesh;
+    for (const m of mine) {
+      const path = owner ? `${owner}/${m.id}` : m.id, inst = recipe.attachments[path], a = inst && ATTACHMENTS[inst.type];
+      const at = vecMatrix(m.pos, m.rot), n = node({ name: 'mount_' + path.replace(/\//g, '_'), owner, parent: self, matrix: at, kind: 'mount' });
+      const rm: ResolvedMount = { ...m, path, owner, world: nodes[n].world }; mounts.push(rm);
+      if (!inst) continue; used.add(path);
+      if (!a || !fits(a, rm, def, recipe.style)) { model.dropped.push(path); continue; }
+      rm.item = inst; if (opt.bare) continue;
+      const ap = attachmentParams(a, inst), z = slidePos(m, inst.slide ?? 0.5, a.length?.(ap) ?? 0);
+      mats[path] = attachmentMats(a, inst);
+      const an = node({ name: 'attachment_' + path.replace(/\//g, '_'), owner: path, parent: n, matrix: new Matrix4().makeTranslation(0, 0, z), kind: 'attachment' });
+      run(an, path, a.build, ap, m.host ?? {}, a.id + path);
+    }
+  };
+  const root = node({ name: 'weapon', owner: '', parent: -1, matrix: new Matrix4(), kind: 'body' });
+  run(root, '', def.build, weaponParams(def, recipe), {}, def.id);
+  for (const k of Object.keys(recipe.attachments)) if (!used.has(k)) model.dropped.push(k);
+  return model;
+}
+
+/** one attachment by itself, origin at its mounting face: for thumbnails and for separate export */
+export function assembleAttachment(type: string, inst: AttachmentInst, host: Record<string, number>, look: Pick<Recipe, 'seed' | 'wear' | 'dirt' | 'detail'>): Model {
+  const a = ATTACHMENTS[type], g = new Builder(look.detail), nodes: ModelNode[] = [], I = () => new Matrix4();
+  nodes.push({ name: 'attachment', owner: '', parent: -1, matrix: I(), world: I(), kind: 'attachment' });
+  const mounts: ResolvedMount[] = [], add = (name: string, m: Matrix4, kind: ModelNode['kind'], mesh?: Mesh) => nodes.push({ name, owner: '', parent: 0, matrix: m, world: m.clone(), kind, mesh });
+  a.build({
+    g, p: attachmentParams(a, inst), host, style: '', rng: new Rng(hashText(a.id) ^ look.seed),
+    part(name, pivot, fn) { const b = new Builder(look.detail); fn(b); add(name, vecMatrix(pivot), 'part', b.mesh); },
+    mount(m) { const w = vecMatrix(m.pos, m.rot); add('mount_' + m.id, w, 'mount'); mounts.push({ ...m, path: m.id, owner: '', world: w }); },
+    anchor(id, pos, rot) { add(id, vecMatrix(pos, rot), 'anchor'); },
+  });
+  nodes[0].mesh = g.mesh;
+  const recipe: Recipe = { version: 1, name: a.label, type: '', style: '', params: {}, mats: {}, attachments: {}, ...look };
+  return { recipe, def: undefined as unknown as WeaponDef, nodes, mounts, mats: { '': attachmentMats(a, inst) }, dropped: [] };
+}

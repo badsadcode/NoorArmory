@@ -1,0 +1,103 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Dices, Download, FolderOpen, Focus, Keyboard, Plus, Redo2, Save, Search, Shuffle, Star, Trash2, Undo2, X } from 'lucide-react';
+import { attachmentMats, attachmentParams, optionsFor, styleOf, weaponMats, weaponParams } from '../core/assemble';
+import { ATTACHMENTS, WEAPONS } from '../core/catalog';
+import { carryPose } from '../core/carry';
+import { ERAS, type AttachmentInst, type Era, type Family, type MatInst, type Recipe } from '../core/types';
+import { DEFAULT_EXPORT, exportFiles, holdOf, type ExportOptions } from '../export/exporter';
+import { LOOKS } from '../view/stage';
+import { bakeForExport } from './baker';
+import { isDesktop, platform } from './platform';
+import { addMine, choose, edit, fresh, get, open, redo, removeMine, replace, save, set, surprise, toast, undo, useStore, vary } from './store';
+import { MaterialRow, Modal, ParamList, Section, Slider, thumb, Toggle } from './ui';
+import { view, Viewport } from './Viewport';
+
+const FAMILIES: Family[] = ['Handguns', 'Long guns', 'Knives', 'Swords', 'Axes & blunt', 'Polearms', 'Bows', 'Crossbows', 'Staves'];
+const CARDS = Object.values(WEAPONS).flatMap(d => Object.entries(d.styles).map(([style, s]) => ({ type: d.id, style, label: s.label, era: s.era, family: d.family, find: `${s.label} ${d.label} ${d.family} ${d.tags} ${ERAS[s.era]}`.toLowerCase() })));
+
+function Library() {
+  const { recipe, mine } = useStore(), [q, setQ] = useState(''), [fam, setFam] = useState<Family | 'mine' | ''>(''), [era, setEra] = useState<Era | ''>('');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), list = CARDS.filter(c => (!fam || c.family === fam) && (!era || c.era === era) && words.every(w => c.find.includes(w)));
+  return <aside className="panel" aria-label="Library">
+    <div className="pad"><label className="search"><Search size={14} /><input type="text" placeholder="Search weapons" value={q} onChange={e => setQ(e.target.value)} />{q && <button className="ib sm" aria-label="Clear search" onClick={() => setQ('')}><X size={13} /></button>}</label>
+      <div className="two"><select aria-label="Family" value={fam} onChange={e => setFam(e.target.value as Family)}><option value="">All families</option>{FAMILIES.map(f => <option key={f}>{f}</option>)}<option value="mine">My weapons ({mine.length})</option></select>
+        <select aria-label="Era" value={era} disabled={fam === 'mine'} onChange={e => setEra(e.target.value as Era)}><option value="">All eras</option>{Object.entries(ERAS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div></div>
+    <div className="scroll">{fam === 'mine' ? <div className="grid">{mine.map(m => <div className="card" key={m.id}><button onClick={() => replace(m.recipe)}><img src={m.thumb} alt="" /><b>{m.recipe.name}</b></button><button className="del" aria-label={`Remove ${m.recipe.name}`} title="Remove" onClick={() => removeMine(m.id)}><Trash2 size={13} /></button></div>)}{!mine.length && <p className="empty">Nothing here yet. The star above the 3D view adds the current weapon.</p>}</div>
+      : FAMILIES.map(f => { const l = list.filter(c => c.family === f); return l.length > 0 && <div key={f}><h4>{f}</h4><div className="grid">{l.map(c => <div className={'card' + (recipe.type === c.type && recipe.style === c.style ? ' on' : '')} key={c.type + c.style}><button title={`${c.label}, ${ERAS[c.era]}`} onClick={() => choose(c.type, c.style)}><img src={thumb(`${c.type}-${c.style}`)} alt="" loading="lazy" /><b>{c.label}</b></button></div>)}</div></div>; })}
+      {fam !== 'mine' && !list.length && <p className="empty">No weapon matches. <button className="lnk" onClick={() => { setQ(''); setFam(''); setEra(''); }}>Show all</button></p>}</div>
+  </aside>;
+}
+const withMat = (o: Record<string, MatInst>, k: string, m?: MatInst) => { if (m) o[k] = m; else delete o[k]; };
+
+function Shape() {
+  const { recipe: r } = useStore(), d = WEAPONS[r.type], base = weaponParams(d, { style: r.style, params: {} });
+  return <><Section title={d.label} right={<button className="btn small" title="New proportions and attachments, same style" onClick={vary}><Shuffle size={13} />Vary</button>}>
+    <label className="fld"><span>Style</span><select value={r.style} onChange={e => choose(r.type, e.target.value)}>{Object.entries(d.styles).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</select></label>
+    <ParamList defs={d.params} values={weaponParams(d, r)} base={base} onChange={(id, v) => edit(x => { if (v === undefined) delete x.params[id]; else x.params[id] = v; }, 'p-' + id)} />
+    {Object.keys(r.params).length > 0 && <button className="lnk" onClick={() => edit(x => { x.params = {}; })}>Reset shape to {styleOf(d, r.style).label}</button>}</Section>
+    <Section title="Model"><label className="fld"><span>Detail</span><select value={r.detail} onChange={e => edit(x => { x.detail = e.target.value as Recipe['detail']; })}><option value="low">Low, for crowds</option><option value="mid">Medium</option><option value="high">High, for close-ups</option></select></label>
+      <label className="fld"><span>Seed</span><span className="seed"><input type="text" inputMode="numeric" value={r.seed} onChange={e => { const n = parseInt(e.target.value.replace(/\D/g, '') || '0'); edit(x => { x.seed = Math.min(n, 4294967295); }, 'seed'); }} /><button className="ib" title="New wear pattern and grain" aria-label="New seed" onClick={() => edit(x => { x.seed = Math.floor(Math.random() * 1e6) + 1; })}><Dices size={15} /></button></span></label></Section></>;
+}
+function Fit() {
+  const { recipe: r, model, mount } = useStore(), d = WEAPONS[r.type], m = model.mounts.find(x => x.path === mount), [q, setQ] = useState('');
+  if (!m) return <Section title="Attachments"><p className="hint">{model.mounts.length ? 'Pick a mount here or in the 3D view.' : 'This weapon has no mounts.'}</p><div className="list">{model.mounts.map(x => <button key={x.path} style={{ paddingLeft: 8 + (x.path.split('/').length - 1) * 14 }} onClick={() => set({ mount: x.path })}>{x.item ? <img src={thumb('a-' + x.item.type)} alt="" /> : <i><Plus size={14} /></i>}<span>{x.label}<small>{x.item ? ATTACHMENTS[x.item.type].label : 'Empty'}</small></span></button>)}</div>
+    {model.dropped.length > 0 && <p className="hint">Waiting for a mount that this shape does not have: {model.dropped.map(k => ATTACHMENTS[r.attachments[k]?.type]?.label ?? k).join(', ')}. <button className="lnk" onClick={() => edit(x => { for (const k of model.dropped) delete x.attachments[k]; })}>Remove</button></p>}
+    {Object.keys(r.attachments).length > 0 && <button className="lnk" onClick={() => edit(x => { x.attachments = {}; })}>Take everything off</button>}</Section>;
+  const a = m.item ? ATTACHMENTS[m.item.type] : null, opts = optionsFor(m, d, r.style).filter(o => o.label.toLowerCase().includes(q.toLowerCase()));
+  const up = (fn: (i: AttachmentInst) => void, key = '') => edit(x => fn(x.attachments[m.path]), key && `${m.path}-${key}`), off = () => edit(x => { for (const k of Object.keys(x.attachments)) if (k === m.path || k.startsWith(m.path + '/')) delete x.attachments[k]; });
+  return <><Section title={m.label} right={<button className="lnk" onClick={() => set({ mount: null })}>All mounts</button>}>
+    {opts.length > 8 || q ? <label className="search"><Search size={14} /><input type="text" placeholder="Search attachments" value={q} onChange={e => setQ(e.target.value)} /></label> : null}
+    <div className="grid three"><div className={'card' + (m.item ? '' : ' on')}><button onClick={off}><span className="none"><X size={18} /></span><b>Nothing</b></button></div>{opts.map(o => <div key={o.id} className={'card' + (m.item?.type === o.id ? ' on' : '')}><button title={o.label} onClick={() => { if (m.item?.type !== o.id) edit(x => { x.attachments[m.path] = { type: o.id, slide: m.item?.slide ?? 0.5 }; }); }}><img src={thumb('a-' + o.id)} alt="" loading="lazy" /><b>{o.label}</b></button></div>)}</div></Section>
+    {a && m.item && <Section title={a.label} right={<button className="ib" title="Look closer" aria-label="Look closer" onClick={() => view?.frame(m.path)}><Focus size={15} /></button>}>
+      {m.range && m.range[1] - m.range[0] > 0.012 && <Slider def={{ label: 'Position', min: 0, max: 1 }} value={m.item.slide ?? 0.5} base={0.5} onChange={v => up(i => { i.slide = v ?? 0.5; }, 'slide')} />}
+      <ParamList defs={a.params} values={attachmentParams(a, m.item)} base={attachmentParams(a, { type: a.id })} onChange={(id, v) => up(i => { i.params ??= {}; if (v === undefined) delete i.params[id]; else i.params[id] = v; }, id)} />
+      {Object.entries(attachmentMats(a, m.item)).map(([k, v]) => a.slots[k] && <MaterialRow key={k} label={a.slots[k].label} value={v} changed={!!m.item!.mats?.[k]} onChange={(x, drag) => up(i => withMat((i.mats ??= {}), k, x), drag ? 'mat-' + k : '')} />)}
+      <button className="btn" onClick={off}><Trash2 size={13} />Take off</button></Section>}</>;
+}
+function Look() {
+  const { recipe: r } = useStore(), d = WEAPONS[r.type], mats = weaponMats(d, r);
+  return <><Section title="Materials">{Object.entries(d.slots).map(([k, s]) => <MaterialRow key={k} label={s.label} value={mats[k]} changed={!!r.mats[k]} onChange={(m, drag) => edit(x => withMat(x.mats, k, m), drag ? 'mat-' + k : '')} />)}</Section>
+    <Section title="Use and age"><Slider def={{ label: 'Wear', min: 0, max: 1 }} value={r.wear} base={0.35} onChange={v => edit(x => { x.wear = v ?? 0.35; }, 'wear')} /><Slider def={{ label: 'Dirt', min: 0, max: 1 }} value={r.dirt} base={0.2} onChange={v => edit(x => { x.dirt = v ?? 0.2; }, 'dirt')} /><p className="hint">Attachments have their own materials, on the Attachments tab.</p></Section></>;
+}
+const SOCKET: Record<string, string> = { hand_r_socket: 'right hand', hand_l_socket: 'left hand', back_socket: 'back', back_l_socket: 'back, other shoulder', hip_l_socket: 'left hip', hip_r_socket: 'right hip' };
+function Export() {
+  const { recipe, model, info } = useStore(), [o, setO] = useState<ExportOptions>({ ...DEFAULT_EXPORT, name: recipe.name }), [run, setRun] = useState<{ label: string; done: number } | null>(null), put = (x: Partial<ExportOptions>) => setO({ ...o, ...x }), any = Object.keys(recipe.attachments).length > model.dropped.length;
+  const len = info ? Math.max(...info.size) : 1, poses = useMemo(() => model.def.carry.map(s => [s, carryPose(s, model.def.hold, len)] as const), [model, len]);
+  const go = async () => { setRun({ label: 'Starting', done: 0 }); try { const files = await exportFiles(recipe, o, bakeForExport, (label, done) => setRun({ label, done })), p = await platform.exportFiles(files); setRun(null); if (p) { set({ dialog: null }); toast(`Exported ${files.length === 1 ? files[0].path : files.length + ' files'}`, isDesktop ? { action: { label: 'Show in folder', run: () => platform.reveal(p) } } : {}); } } catch (e) { setRun(null); toast('Export failed: ' + (e as Error).message, { error: true }); } };
+  return <Modal title="Export" onClose={() => { if (!run) set({ dialog: null }); }}><div className="ex"><div>
+    <label className="fld"><span>Name</span><input type="text" value={o.name} onChange={e => put({ name: e.target.value })} /></label>
+    <label className="fld"><span>Texture</span><select value={o.texture} onChange={e => put({ texture: +e.target.value as ExportOptions['texture'] })}>{[512, 1024, 2048, 4096].map(t => <option key={t} value={t}>{t} × {t}</option>)}</select></label>
+    <Toggle label="Complete weapon" hint="One GLB with everything on it. This is the one for AvatarLab." value={o.complete} onChange={v => put({ complete: v })} />
+    <Toggle label="Separate attachments" hint={any ? 'The bare weapon plus one GLB per attachment, with the mounts as named nodes.' : 'Nothing is attached, so this only adds the bare weapon.'} value={o.kit} onChange={v => put({ kit: v })} />
+    <Toggle label="Keep moving parts apart" hint="Slide, bolt, trigger, magazine and so on as their own nodes, for animation. Leave off for AvatarLab." value={o.parts} onChange={v => put({ parts: v })} />
+    <Toggle label="Clear glass" hint="Adds see-through panes as a second material. Leave off for AvatarLab." value={o.glass} onChange={v => put({ glass: v })} /></div>
+    <div className="av"><h3>In AvatarLab</h3><p>Import it as rigid gear on the <b>{SOCKET[model.def.socket]}</b> ({model.def.socket}) and keep its own origin. Hold: <b>{holdOf(model)}</b>.</p><p>To carry it instead, pick the socket and type in:</p><table><thead><tr><th /><th>Offset (m)</th><th>Rotation (°)</th></tr></thead><tbody>{poses.map(([s, p]) => <tr key={s}><td>{SOCKET[s]}</td><td>{p.offset.map(n => +n.toFixed(3)).join(', ')}</td><td>{p.rot.map(n => Math.round(n)).join(', ')}</td></tr>)}</tbody></table>
+      {info && <p className="hint">{info.tris.toLocaleString('en-GB')} triangles, {(len * 100).toFixed(0)} cm long. The origin is the middle of the grip; +Y is up, +Z points at the target.</p>}</div></div>
+    <footer>{run ? <div className="prog"><span>{run.label}</span><i><b style={{ width: Math.max(5, run.done * 100) + '%' }} /></i></div> : <><button className="btn" onClick={() => set({ dialog: null })}>Cancel</button><button className="btn primary" disabled={!o.complete && !o.kit} onClick={() => void go()}><Download size={14} />Export</button></>}</footer></Modal>;
+}
+const KEYS: [string, string][] = [['Drag', 'Turn the view'], ['Right-drag', 'Move the view'], ['Wheel', 'Zoom towards the pointer'], ['Click a part', 'Select that attachment'], ['F', 'Fit the weapon, or the selected attachment, to the view'], ['R', 'Vary this weapon'], ['Del', 'Take the selected attachment off'], ['Esc', 'Back to all mounts'], ['Ctrl+Z, Ctrl+Shift+Z', 'Undo, redo'], ['Ctrl+S, Ctrl+Shift+S', 'Save, save as'], ['Ctrl+O, Ctrl+E', 'Open, export'], ['Double-click a slider', "Back to the style's value"]];
+const command: Record<string, () => void> = { new: fresh, open, save: () => void save(), saveAs: () => void save(true), export: () => set({ dialog: 'export' }), undo, redo, keys: () => set({ dialog: 'keys' }) };
+
+export function App() {
+  const s = useStore();
+  useEffect(() => {
+    platform.onMenu(c => { const a = document.activeElement; if ((c === 'undo' || c === 'redo') && a instanceof HTMLInputElement && a.type === 'text') { document.execCommand(c); return; } if (!get().dialog || c === 'undo') command[c]?.(); });
+    const key = (e: KeyboardEvent) => {
+      if (get().dialog) return; const t = e.target as HTMLElement, typing = (t instanceof HTMLInputElement && t.type === 'text') || t instanceof HTMLSelectElement, k = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) { const c = k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : k === 'y' ? 'redo' : k === 's' ? (e.shiftKey ? 'saveAs' : 'save') : ({ o: 'open', e: 'export', n: 'new' } as Record<string, string>)[k]; if (!c || (typing && (c === 'undo' || c === 'redo'))) return; e.preventDefault(); command[c](); return; }
+      if (typing || e.altKey) return; const { mount, recipe } = get();
+      if (k === 'f') view?.frame(mount); else if (k === 'r') vary(); else if (k === 'escape') set({ mount: null }); else if (k === 'delete' && mount && recipe.attachments[mount]) edit(x => { for (const p of Object.keys(x.attachments)) if (p === mount || p.startsWith(mount + '/')) delete x.attachments[p]; });
+    }; addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, []);
+  const count = s.model.mounts.filter(m => m.item).length;
+  return <><header className="top"><b className="brand">NoorArmory</b><input type="text" className="name" aria-label="Weapon name" value={s.recipe.name} onChange={e => edit(x => { x.name = e.target.value.slice(0, 80); }, 'name')} />{s.dirty && <span className="unsaved">Unsaved</span>}
+    <button className="ib" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!s.past.length} onClick={undo}><Undo2 size={16} /></button><button className="ib" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!s.future.length} onClick={redo}><Redo2 size={16} /></button><span className="grow" />
+    <button className="btn" title="Any weapon, any era" onClick={surprise}><Dices size={15} />Surprise me</button><button className="btn" onClick={open}><FolderOpen size={15} />Open</button><button className="btn" onClick={() => void save()}><Save size={15} />Save</button><button className="btn primary" onClick={() => set({ dialog: 'export' })}><Download size={15} />Export</button></header>
+    <main><Library /><div className="stage"><Viewport />
+      <div className="ov left"><select aria-label="Lighting" value={s.look} onChange={e => set({ look: e.target.value })}>{Object.entries(LOOKS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select><select aria-label="Texture quality in the view" value={s.quality} onChange={e => set({ quality: +e.target.value as 1024 | 2048 })}><option value={1024}>Normal texture</option><option value={2048}>Sharp texture</option></select></div>
+      <div className="ov right"><button className="ib" title="Fit to view (F)" aria-label="Fit to view" onClick={() => view?.frame(null)}><Focus size={16} /></button><button className="ib" title="Add to My weapons" aria-label="Add to My weapons" onClick={() => { const p = view?.picture(); if (p) addMine(p); }}><Star size={16} /></button><button className="ib" title="Shortcuts" aria-label="Shortcuts" onClick={() => set({ dialog: 'keys' })}><Keyboard size={16} /></button></div>
+      <div className="status">{s.busy ? 'Painting…' : s.info && `${s.info.tris.toLocaleString('en-GB')} triangles, ${(Math.max(...s.info.size) * 100).toFixed(0)} cm`}</div></div>
+      <aside className="insp" aria-label="Settings"><div className="tabs" role="tablist">{([['shape', 'Shape'], ['fit', `Attachments ${count}/${s.model.mounts.length}`], ['look', 'Materials']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={s.tab === k} className={s.tab === k ? 'on' : ''} onClick={() => set({ tab: k })}>{l}</button>)}</div><div className="scroll">{s.tab === 'shape' ? <Shape /> : s.tab === 'fit' ? <Fit key={s.mount ?? ''} /> : <Look />}</div></aside></main>
+    {s.dialog === 'export' && <Export />}{s.dialog === 'keys' && <Modal title="Shortcuts" onClose={() => set({ dialog: null })}><dl className="keys">{KEYS.map(([k, d]) => <div key={k}><dt>{k}</dt><dd>{d}</dd></div>)}</dl></Modal>}
+    {s.toast && <div className={'toast' + (s.toast.error ? ' error' : '')} role="status"><span>{s.toast.text}</span>{s.toast.action && <button className="lnk" onClick={() => { const r = s.toast!.action!.run; set({ toast: null }); r(); }}>{s.toast.action.label}</button>}<button className="ib sm" aria-label="Dismiss" onClick={() => set({ toast: null })}><X size={13} /></button></div>}</>;
+}
