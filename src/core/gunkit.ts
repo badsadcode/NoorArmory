@@ -1,5 +1,5 @@
 /** Parts that many firearms and their attachments share. All in the grip frame: bore along +Z, +Y up. */
-import { type Builder, spline, v3 } from './mesh';
+import { type Builder, type P2, spline, v3 } from './mesh';
 import type { MountDef, Vec } from './types';
 
 /** height of the bore above the palm */
@@ -88,3 +88,20 @@ export function boltHandle(g: Builder, o: { bent?: boolean; len?: number; slot?:
 
 
 
+type Part = (name: string, pivot: Vec, fn: (g: Builder) => void) => void;
+/** pistol grip, trigger guard and trigger under a receiver whose lower edge is at y */
+export function gripSet(g: Builder, part: Part, o: { y?: number; angle?: number; w?: number; d?: number; len?: number; grip?: string; guard?: string; trigger?: string; pattern?: 'stipple' | 'checker'; fingers?: boolean; square?: boolean; drop?: number; front?: number } = {}) {
+  const y = o.y ?? 0.031;
+  pistolGrip(g, { slot: o.grip ?? 'grip', angle: o.angle ?? 20, w: o.w ?? 0.03, d: o.d ?? 0.043, len: o.len ?? 0.103, top: y + 0.005, pattern: o.pattern, fingers: o.fingers });
+  triggerGuard(g, o.front ?? 0.078, 0.012, y - 0.001, o.drop ?? 0.031, { slot: o.guard ?? 'metal', w: 0.012, h: 0.003, square: o.square });
+  part('trigger', [0, y, 0.045], b => trigger(b, o.trigger ?? 'metal', 0.024));
+}
+/** raised panel on both sides of a receiver, outline in (z, y), standing `h` proud of x */
+export const panel = (g: Builder, x: number, outline: P2[], h = 0.0014) => g.both(() => g.at({ x }, () => g.plate(outline, h * 2, { bevel: Math.min(0.0008, h * 0.7) })));
+/** row of dark slots along both sides, for cooling and lightness */
+export function vents(g: Builder, x: number, y: number, z0: number, z1: number, n: number, h: number, o: { slot?: string; lean?: number; fill?: number } = {}) {
+  const L = (z1 - z0) / n, w = L * (o.fill ?? 0.6) / 2, k = o.lean ?? 0; g.use(o.slot ?? 'dark');
+  g.both(() => g.at({ x }, () => { for (let i = 0; i < n; i++) { const z = z0 + L * (i + 0.5); g.plate([[z - w - k, y - h / 2], [z + w - k, y - h / 2], [z + w + k, y + h / 2], [z - w + k, y + h / 2]], 0.0012, { bevel: 0 }); } }));
+}
+/** ejection port with the bolt showing, on the right */
+export const port = (g: Builder, x: number, y: number, z: number, h: number, l: number, bolt = 'bolt') => g.right(() => { g.use('dark').box(x, y, z, 0.0012, h, l, 0); g.use(bolt).box(x + 0.0003, y - h * 0.08, z - l * 0.06, 0.0012, h * 0.62, l * 0.84, 0); });

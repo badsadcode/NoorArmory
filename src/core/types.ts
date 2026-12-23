@@ -11,10 +11,10 @@ import type { Rng } from './rng';
 
 export type Vec = [number, number, number];
 export type Family = 'Handguns' | 'Long guns' | 'Knives' | 'Swords' | 'Axes & blunt' | 'Polearms' | 'Bows' | 'Crossbows' | 'Staves';
-export type Era = 'ancient' | 'medieval' | 'gunpowder' | 'frontier' | 'wartime' | 'coldwar' | 'modern';
+export type Era = 'ancient' | 'medieval' | 'gunpowder' | 'frontier' | 'wartime' | 'coldwar' | 'modern' | 'scifi' | 'fiction';
 export const ERAS: Record<Era, string> = {
   ancient: 'Ancient', medieval: 'Medieval', gunpowder: 'Musket age', frontier: '19th century',
-  wartime: 'World wars', coldwar: 'Cold War', modern: 'Modern',
+  wartime: 'World wars', coldwar: 'Cold War', modern: 'Modern', scifi: 'Sci-fi', fiction: 'Fictional',
 };
 /** AvatarLab's words for how a character holds something */
 export type Hold = 'one' | 'two' | 'gun' | 'pistol' | 'bow';
@@ -46,6 +46,7 @@ export interface Recipe {
 export type MountKind =
   | 'rail' | 'slot' | 'pistol_rail' | 'slide_cut' | 'side_plate' | 'drilled'
   | 'muzzle' | 'choke' | 'bayonet' | 'mag' | 'mag_pistol' | 'stock' | 'sling'
+  | 'emitter' | 'cell'                           // energy weapons: what sits at the front, what powers it
   | 'pommel' | 'tassel' | 'haft' | 'butt'
   | 'bow_stab' | 'bow_sight' | 'bow_quiver' | 'bow_rest' | 'nock' | 'bolt' | 'stirrup' | 'staff_head';
 
@@ -91,7 +92,7 @@ export interface WeaponDef {
   styles: Record<string, StyleDef>;
   build(c: BuildCtx): void;
 }
-export type AttachmentGroup = 'Optics' | 'Muzzle' | 'Under barrel' | 'Lights & lasers' | 'Rails' | 'Magazines' | 'Stocks' | 'Slings' | 'Fittings' | 'Archery';
+export type AttachmentGroup = 'Optics' | 'Muzzle' | 'Under barrel' | 'Lights & lasers' | 'Rails' | 'Magazines' | 'Stocks' | 'Slings' | 'Fittings' | 'Archery' | 'Energy';
 export interface AttachmentDef {
   id: string; label: string; group: AttachmentGroup;
   fits: MountKind[];

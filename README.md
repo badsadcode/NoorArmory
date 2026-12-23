@@ -28,8 +28,8 @@ npm start
 
 ## What is in it
 
-22 weapon types in 105 styles, from flint knives to a modern carbine, and 57 attachments. A weapon is a **recipe**: type,
-style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
+43 weapon types in 164 styles, and 65 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
+invented ones (sci-fi, steampunk, built from scrap). A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
 (`.armory`) are that recipe as JSON.
 
 ## Into AvatarLab

@@ -3,7 +3,7 @@ import { Matrix4 } from 'three';
 import { ATTACHMENTS, WEAPONS } from './catalog';
 import { Builder, vecMatrix, type Mesh } from './mesh';
 import { clamp, hashText, lerp, Rng } from './rng';
-import type { AttachmentDef, AttachmentInst, BuildCtx, MatInst, Model, ModelNode, MountDef, Params, Recipe, ResolvedMount, StyleDef, WeaponDef } from './types';
+import type { AttachmentDef, AttachmentInst, BuildCtx, Era, MatInst, Model, ModelNode, MountDef, Params, Recipe, ResolvedMount, StyleDef, WeaponDef } from './types';
 
 const defaults = (list: { id: string; def: number }[]): Params => Object.fromEntries(list.map(p => [p.id, p.def]));
 const clampParams = (d: { params: { id: string; min: number; max: number }[] }, p: Params) => { for (const q of d.params) p[q.id] = clamp(p[q.id], q.min, q.max); return p; };
@@ -14,10 +14,13 @@ export const attachmentParams = (d: AttachmentDef, a: AttachmentInst): Params =>
 export const attachmentMats = (d: AttachmentDef, a: AttachmentInst) => ({ ...Object.fromEntries(Object.entries(d.slots).map(([k, s]) => [k, s.mat])), ...a.mats });
 
 /** may this attachment go on this mount of this weapon? */
+/** invented eras borrow attachments: science fiction takes modern ones, other fiction takes any gun part */
+const BORROWS: Partial<Record<Era, Era[]>> = { scifi: ['modern'], fiction: ['modern', 'wartime', 'frontier'] };
+const inEra = (list: Era[] | undefined, era: Era) => !list || list.includes(era) || !!BORROWS[era]?.some(e => list.includes(e));
 export function fits(a: AttachmentDef, m: MountDef & { world?: Matrix4 }, d: WeaponDef, style: string) {
   const up = m.world ? m.world.elements[5] : 1; // how far the mount's own "up" points up on the weapon
   if (a.facing && (m.kind === 'rail' || m.kind === 'slot') && (a.facing === 'up' ? up < 0.5 : up > -0.5)) return false;
-  return a.fits.includes(m.kind) && (!a.eras || a.eras.includes(styleOf(d, style).era)) && (!a.when || a.when(m.host ?? {}));
+  return a.fits.includes(m.kind) && inEra(a.eras, styleOf(d, style).era) && (!a.when || a.when(m.host ?? {}));
 }
 export const optionsFor = (m: MountDef & { world?: Matrix4 }, d: WeaponDef, style: string) => Object.values(ATTACHMENTS).filter(a => fits(a, m, d, style));
 

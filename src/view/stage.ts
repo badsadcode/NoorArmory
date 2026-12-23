@@ -3,10 +3,14 @@ import * as THREE from 'three';
 import type { Baked } from '../bake/bake';
 
 const dataTexture = (d: Uint8Array, size: number, srgb: boolean) => { const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, size, size, THREE.RGBAFormat); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+/** Light sources keep their full colour in the exported base texture, for programs that read nothing else. On screen that colour comes on top of the glow and washes it out, so here it is dimmed. */
+function dimLit(color: Uint8Array, glow: Uint8Array) {
+  const c = color.slice(); for (let i = 0; i < c.length; i += 4) { const g = glow[i] + glow[i + 1] + glow[i + 2]; if (g > 60 && g > (c[i] + c[i + 1] + c[i + 2]) * 0.9) for (let k = 0; k < 3; k++) c[i + k] *= 0.2; } return c;
+}
 /** node name -> matrix, so that baked parts land where the model has them */
 export function toObject(b: Baked, place: { name: string; world: THREE.Matrix4 }[]) {
-  const map = dataTexture(b.color, b.size, true), orm = dataTexture(b.orm, b.size, false), nm = dataTexture(b.normal, b.size, false), em = b.emissive && dataTexture(b.emissive, b.size, true);
-  const m = new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, aoMap: orm, normalMap: nm, roughness: 1, metalness: 1, ...(em ? { emissiveMap: em, emissive: new THREE.Color(0xffffff), emissiveIntensity: 2.2 } : {}) });
+  const map = dataTexture(b.emissive ? dimLit(b.color, b.emissive) : b.color, b.size, true), orm = dataTexture(b.orm, b.size, false), nm = dataTexture(b.normal, b.size, false), em = b.emissive && dataTexture(b.emissive, b.size, true);
+  const m = new THREE.MeshStandardMaterial({ map, roughnessMap: orm, metalnessMap: orm, aoMap: orm, normalMap: nm, roughness: 1, metalness: 1, ...(em ? { emissiveMap: em, emissive: new THREE.Color(0xffffff), emissiveIntensity: 1.25 } : {}) });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.16, roughness: 0.04, metalness: 0.2, depthWrite: false }), root = new THREE.Group(), at = new Map(place.map(n => [n.name, n.world]));
   for (const p of b.parts) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3)); g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); g.setIndex(new THREE.BufferAttribute(p.index, 1));

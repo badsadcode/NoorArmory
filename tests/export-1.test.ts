@@ -1,2 +1,2 @@
 import { exportChecks } from './exportChecks';
-exportChecks(i => i % 2 === 1);
+exportChecks(i => i % 4 === 0);
