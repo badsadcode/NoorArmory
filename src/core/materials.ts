@@ -51,6 +51,7 @@ export const MATERIALS: Record<string, MatDef> = {
   rubber:    { label: 'Rubber', group: 'Synthetic', color: '#1a1b1c', rough: 0.86, metal: 0, look: 'polymer' },
   webbing:   { label: 'Webbing', group: 'Synthetic', color: '#4b4a38', rough: 0.92, metal: 0, look: 'fabric' },
   linen:     { label: 'Linen', group: 'Synthetic', color: '#cdbf9d', rough: 0.9, metal: 0, look: 'fabric' },
+  ceramic:   { label: 'Ceramic armour', group: 'Synthetic', color: '#d3d5d4', rough: 0.4, metal: 0, under: ['#3b3e42', 0.6, 0.1], chip: 0.4, look: 'coated' },
   carbon:    { label: 'Carbon laminate', group: 'Synthetic', color: '#1b1c1e', rough: 0.34, metal: 0.1, look: 'plain' },
 
   lens:      { label: 'Coated lens', group: 'Special', color: '#1c2740', rough: 0.04, metal: 0.55, look: 'lens' },

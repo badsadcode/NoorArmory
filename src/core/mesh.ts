@@ -104,22 +104,27 @@ export class Builder {
    * Side profile with thickness: receivers, grips, triggers, axe heads. The outline is drawn in the (z, y) plane and
    * given `width` along x, with chamfered (or, with `round`, rounded) rims. Corners may carry a fillet radius.
    */
-  plate(outline: P2[], width: number, o: { bevel?: number; round?: boolean; holes?: P2[][]; taper?: (z: number, y: number) => number } = {}) {
+  plate(outline: P2[], width: number, o: { bevel?: number; round?: boolean; holes?: P2[][]; /** chamfer around the holes as a share of `bevel`; make it small when holes sit close together */ rim?: number; taper?: (z: number, y: number) => number } = {}): this {
     let b = Math.min(o.bevel ?? 0.001, width * 0.49); if (this.low && b < 0.0016) b = 0;
     const steps = b === 0 ? 0 : o.round && !this.low ? 3 : 1, W = width / 2;
     const outer = fillet(ccw(outline), b, this.low), holes = (o.holes ?? []).map(h => fillet(ccw(h), 0, this.low));
     // layers from one face to the other: [distance from the middle, how far the rim is pulled in]
     const half: [number, number][] = []; for (let i = 0; i <= steps; i++) { const a = steps ? (i / steps) * PI / 2 : 0; half.push(steps === 1 ? (i ? [W - b, 0] : [W, b]) : [W - b * (1 - Math.cos(a)), b * (1 - Math.sin(a))]); }
     const layers = [...half.map(([x, i]) => [-x, i]), ...half.reverse().map(([x, i]) => [x, i])] as [number, number][];
+    const rim = o.rim ?? 1;
+    const face = [offset(outer, layers[0][1]), ...holes.map(h => offset(h, -layers[0][1] * rim))];
+    // a small corner can collapse when the rim is pulled in, and the triangulator then leaves gaps: use the full outline instead, the corners are the same ones
+    // Holes that line up exactly trip it too. Then it gets the same outline seen from another angle, later with each hole nudged by a hair. Only the order of the corners is used, so nothing moves.
+    const turned = (i: number) => { const c = Math.cos(i * 0.77), d = Math.sin(i * 0.77), e = i > 6 ? 1e-5 : 0; return face.map((l, h) => l.map(([z, y]) => [z * c - y * d + e * ((h * 3) % 7), z * d + y * c + e * ((h * 5) % 7)] as P)); };
+    let tris = triangulate(face); if (!fills(tris, face)) tris = triangulate([outer, ...holes]); for (let i = 1; i < 24 && !fills(tris, face); i++) tris = triangulate(turned(i));
+    // still nothing: a hole runs into its neighbour or over the edge, which sliders can bring about. Trim the chamfers, and as the last resort leave the holes out.
+    if (holes.length && !fills(tris, face)) return this.plate(outline, width, rim ? { ...o, rim: 0 } : b > 2e-4 ? { ...o, rim: 0, bevel: b > 1e-3 ? b * 0.35 : 0 } : { ...o, holes: [] });
     const from = this.mesh.tri.length, T = o.taper ?? (() => 1);
-    const loops = [outer, ...holes].map((loop, h) => layers.map(([x, inset]) => offset(loop, h ? -inset : inset).map(([z, y]) => this.vert(v3(x * T(z, y), y, z)))));
+    const loops = [outer, ...holes].map((loop, h) => layers.map(([x, inset]) => offset(loop, h ? -inset * rim : inset).map(([z, y]) => this.vert(v3(x * T(z, y), y, z)))));
     for (const rows of loops) for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < rows[i].length; k++) {
       const k1 = (k + 1) % rows[i].length, hole = rows !== loops[0];
       hole ? this.quad(rows[i][k], rows[i + 1][k], rows[i + 1][k1], rows[i][k1]) : this.quad(rows[i][k], rows[i][k1], rows[i + 1][k1], rows[i + 1][k]);
     }
-    const face = [offset(outer, layers[0][1]), ...holes.map(h => offset(h, -layers[0][1]))];
-    // a small corner can collapse when the rim is pulled in, and the triangulator then leaves gaps: use the full outline instead, the corners are the same ones
-    let tris = triangulate(face); if (tris.length !== face.reduce((n, l) => n + l.length, 0) - 2 + 2 * holes.length) tris = triangulate([outer, ...holes]);
     const first = loops.flatMap(r => r[0]), last = loops.flatMap(r => r[r.length - 1]);
     for (const [a, c, d] of tris) { this.tri(first[a], first[d], first[c]); this.tri(last[a], last[c], last[d]); }
     return this.seal(from);
@@ -247,6 +252,13 @@ export function offset(o: P[], d: number): P[] {
     const n1x = -ay / la, n1y = ax / la, n2x = -by / lb, n2y = bx / lb, s = 1 + n1x * n2x + n1y * n2y, q = d / Math.max(0.35, s);
     return [p[0] + (n1x + n2x) * q, p[1] + (n1y + n2y) * q];
   });
+}
+/** do these triangles cover the outline and leave its holes open: every inner edge used twice, every edge of a loop once? */
+function fills(tris: number[][], loops: P[][]) {
+  if (tris.length !== loops.reduce((n, l) => n + l.length, 0) - 2 + 2 * (loops.length - 1)) return false;
+  const open = new Set<string>(); for (const t of tris) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], key = a < b ? `${a},${b}` : `${b},${a}`; open.has(key) ? open.delete(key) : open.add(key); }
+  let first = 0; for (const l of loops) { for (let i = 0; i < l.length; i++) { const a = first + i, b = first + (i + 1) % l.length; if (!open.delete(a < b ? `${a},${b}` : `${b},${a}`)) return false; } first += l.length; }
+  return open.size === 0;
 }
 function triangulate(loops: P[][]): number[][] {
   const v = loops.map(l => l.map(([x, y]) => new Vector2(x, y))); return ShapeUtils.triangulateShape(v[0], v.slice(1));

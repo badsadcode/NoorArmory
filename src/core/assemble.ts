@@ -14,8 +14,8 @@ export const attachmentParams = (d: AttachmentDef, a: AttachmentInst): Params =>
 export const attachmentMats = (d: AttachmentDef, a: AttachmentInst) => ({ ...Object.fromEntries(Object.entries(d.slots).map(([k, s]) => [k, s.mat])), ...a.mats });
 
 /** may this attachment go on this mount of this weapon? */
-/** invented eras borrow attachments: science fiction takes modern ones, other fiction takes any gun part */
-const BORROWS: Partial<Record<Era, Era[]>> = { scifi: ['modern'], fiction: ['modern', 'wartime', 'frontier'] };
+/** invented eras borrow attachments: both kinds of science fiction share parts and take modern ones, other fiction takes any gun part */
+const BORROWS: Partial<Record<Era, Era[]>> = { future: ['modern', 'scifi'], scifi: ['modern', 'future'], fiction: ['modern', 'wartime', 'frontier'] };
 const inEra = (list: Era[] | undefined, era: Era) => !list || list.includes(era) || !!BORROWS[era]?.some(e => list.includes(e));
 export function fits(a: AttachmentDef, m: MountDef & { world?: Matrix4 }, d: WeaponDef, style: string) {
   const up = m.world ? m.world.elements[5] : 1; // how far the mount's own "up" points up on the weapon

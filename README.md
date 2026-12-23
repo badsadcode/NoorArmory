@@ -28,8 +28,8 @@ npm start
 
 ## What is in it
 
-43 weapon types in 164 styles, and 65 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
-invented ones (sci-fi, steampunk, built from scrap). A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
+55 weapon types in 202 styles, and 72 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
+invented ones: modern sci-fi, classic sci-fi, steampunk and built from scrap. A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
 (`.armory`) are that recipe as JSON.
 
 ## Into AvatarLab
@@ -52,6 +52,7 @@ flatter there than here. The full textures are in the GLB for engines that use t
 src/core      recipe -> assemble() -> named nodes with solid meshes and mounts. No drawing, no browser.
   weapons/      one builder per weapon type; styles are sets of slider values, materials and attachments
   attachments/  the same for attachments; `fits`, `eras`, `facing` and `when` decide where they may go
+  techkit.ts    armour plates, lit seams, screens and grips for the modern sci-fi weapons
   mesh.ts       the modelling tools: plate, prism, loft, lathe, limb, sweep...
 src/bake      unwraps the model and paints colour, roughness/metal and normals with wear into one atlas
 src/export    GLB writer and export options

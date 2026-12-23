@@ -11,10 +11,10 @@ import type { Rng } from './rng';
 
 export type Vec = [number, number, number];
 export type Family = 'Handguns' | 'Long guns' | 'Knives' | 'Swords' | 'Axes & blunt' | 'Polearms' | 'Bows' | 'Crossbows' | 'Staves';
-export type Era = 'ancient' | 'medieval' | 'gunpowder' | 'frontier' | 'wartime' | 'coldwar' | 'modern' | 'scifi' | 'fiction';
+export type Era = 'ancient' | 'medieval' | 'gunpowder' | 'frontier' | 'wartime' | 'coldwar' | 'modern' | 'future' | 'scifi' | 'fiction';
 export const ERAS: Record<Era, string> = {
   ancient: 'Ancient', medieval: 'Medieval', gunpowder: 'Musket age', frontier: '19th century',
-  wartime: 'World wars', coldwar: 'Cold War', modern: 'Modern', scifi: 'Sci-fi', fiction: 'Fictional',
+  wartime: 'World wars', coldwar: 'Cold War', modern: 'Modern', future: 'Modern sci-fi', scifi: 'Classic sci-fi', fiction: 'Fictional',
 };
 /** AvatarLab's words for how a character holds something */
 export type Hold = 'one' | 'two' | 'gun' | 'pistol' | 'bow';

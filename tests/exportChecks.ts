@@ -1,4 +1,4 @@
-/** Checks on finished files. Split over two test files so that they run side by side. */
+/** Checks on finished files. Split over six test files so that they run side by side. */
 import { Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error the validator ships without types
