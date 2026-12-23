@@ -15,7 +15,7 @@ export interface Unwrapped {
   /** per triangle edge: >0 convex and sharp */ sharp: Uint8Array;
   size: number; density: number; count: number;
 }
-const CREASE = Math.cos(36 * Math.PI / 180), CHART = Math.cos(52 * Math.PI / 180), SHARP = Math.cos(24 * Math.PI / 180);
+const CREASE = Math.cos(36 * Math.PI / 180), CHART = Math.cos(52 * Math.PI / 180), SHARP = Math.cos(34 * Math.PI / 180); // sharp edges get worn paint; a 12-sided rod turns 30 degrees per side and must not
 
 export function unwrap(parts: SourcePart[], size: number, pad: number, low = false): Unwrapped {
   // ---- collect in model space

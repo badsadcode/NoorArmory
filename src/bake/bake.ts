@@ -4,6 +4,7 @@ import type { Mesh } from '../core/mesh';
 import { mat } from '../core/materials';
 import type { MatInst } from '../core/types';
 import { hashText } from '../core/rng';
+import { cullBuried } from './cull';
 import { paint, preparePaint, type Texel } from './paint';
 import { unwrap, type Unwrapped } from './unwrap';
 
@@ -17,7 +18,7 @@ export const bakeInput = (m: { nodes: { name: string; owner: string; mesh?: Mesh
 });
 
 export function bake(inp: BakeInput, size: number): Baked {
-  const { solid, clear } = splitClear(inp), pad = size >= 1024 ? 3 : size >= 512 ? 2 : 1;
+  const { solid, clear } = splitClear({ ...inp, parts: inp.parts.map(p => ({ ...p, mesh: cullBuried(p.mesh) })) }), pad = size >= 1024 ? 3 : size >= 512 ? 2 : 1;
   const U = unwrap(solid, size, pad, inp.low), tex = texture(U, inp, size, pad);
   const parts = [...solid.map((s, i) => finish(U, i, s)), ...clear.map(plainPart)].filter(p => p.index.length);
   return { parts, size, ...tex, density: U.density, tris: parts.reduce((a, p) => a + p.index.length / 3, 0), verts: parts.reduce((a, p) => a + p.position.length / 3, 0) };

@@ -54,8 +54,13 @@ export class Builder {
   /** sides for a round thing of radius r */
   seg(r: number) {
     const n = r < 0.0025 ? 8 : r < 0.006 ? 12 : r < 0.013 ? 16 : r < 0.026 ? 22 : r < 0.05 ? 30 : 40;
-    return this.detail === 'low' ? Math.max(6, Math.round(n * 0.5)) : this.detail === 'high' ? Math.round(n * 1.5) : n;
+    // High spends its extra sides on barrels and tubes, where the outline shows them; screws and rods gain nothing
+    return this.detail === 'low' ? Math.max(6, Math.round(n * 0.5)) : this.detail === 'high' ? (r >= 0.007 ? Math.round(n * 1.4) : r >= 0.0025 ? 16 : n) : n;
   }
+  /** how far, in metres, a finished surface may lie from the ideal one. Decides where smooth shapes get their triangles. */
+  get slack() { return { low: 0.0006, mid: 0.0003, high: 0.00015 }[this.detail]; }
+  /** a chamfer on something this small is never seen */
+  private tiny(size: number) { return size < { low: 0.03, mid: 0.012, high: 0.007 }[this.detail]; }
 
   // ---------------------------------------------------------------- raw geometry
   private vert(p: Vector3) { const q = p.clone().applyMatrix4(this.m); return this.mesh.pos.push(q.x, q.y, q.z) / 3 - 1; }
@@ -76,7 +81,8 @@ export class Builder {
 
   // ---------------------------------------------------------------- solids
   /** A skin over a row of rings with equal point counts, closed with a cap at both ends. `surfOf` picks a slot per ring segment. */
-  skin(rings: Vector3[][], o: { loop?: boolean; surfOf?: (k: number) => number | undefined } = {}) {
+  skin(all: Vector3[][], o: { loop?: boolean; surfOf?: (k: number) => number | undefined } = {}) {
+    const rings = o.loop ? all : thin(all, this.slack * 1.7, !o.surfOf);
     const from = this.mesh.tri.length, n = rings[0].length, id = rings.map(r => r.map(p => this.vert(p)));
     const rows = o.loop ? rings.length : rings.length - 1;
     for (let i = 0; i < rows; i++) for (let k = 0; k < n; k++) {
@@ -106,8 +112,8 @@ export class Builder {
    */
   plate(outline: P2[], width: number, o: { bevel?: number; round?: boolean; holes?: P2[][]; /** chamfer around the holes as a share of `bevel`; make it small when holes sit close together */ rim?: number; taper?: (z: number, y: number) => number } = {}): this {
     let b = Math.min(o.bevel ?? 0.001, width * 0.49); if (this.low && b < 0.0016) b = 0;
-    const steps = b === 0 ? 0 : o.round && !this.low ? 3 : 1, W = width / 2;
-    const outer = fillet(ccw(outline), b, this.low), holes = (o.holes ?? []).map(h => fillet(ccw(h), 0, this.low));
+    const steps = b === 0 ? 0 : o.round && !this.low && b > 0.0015 ? (this.detail === 'high' ? 3 : 2) : 1, W = width / 2;
+    const outer = fillet(ccw(outline), b, this.low, this.slack), holes = (o.holes ?? []).map(h => fillet(ccw(h), 0, this.low, this.detail === 'mid' ? 0.00036 : this.slack * 2.5));
     // layers from one face to the other: [distance from the middle, how far the rim is pulled in]
     const half: [number, number][] = []; for (let i = 0; i <= steps; i++) { const a = steps ? (i / steps) * PI / 2 : 0; half.push(steps === 1 ? (i ? [W - b, 0] : [W, b]) : [W - b * (1 - Math.cos(a)), b * (1 - Math.sin(a))]); }
     const layers = [...half.map(([x, i]) => [-x, i]), ...half.reverse().map(([x, i]) => [x, i])] as [number, number][];
@@ -135,7 +141,7 @@ export class Builder {
   }
   /** chamfered box centred on (x, y, z); w along x, h along y, d along z */
   box(x: number, y: number, z: number, w: number, h: number, d: number, bevel = 0.001, rx = 0) {
-    const b = this.low && Math.max(w, h, d) < 0.03 ? 0 : Math.min(bevel, w / 3, h / 3, d / 3), D = d / 2, H = h / 2;
+    const b = this.tiny(Math.max(w, h, d)) ? 0 : Math.min(bevel, w / 3, h / 3, d / 3), D = d / 2, H = h / 2;
     return this.at({ x, y, z, rx }, () => this.plate([[-D, -H, b], [D, -H, b], [D, H, b], [-D, H, b]], w, { bevel: b }));
   }
 
@@ -150,17 +156,17 @@ export class Builder {
   }
   /** cylinder along z (or `axis`) with chamfered ends */
   rod(z0: number, z1: number, r0: number, r1 = r0, o: { bevel?: number; axis?: Axis; seg?: number; phase?: number } = {}) {
-    const b = this.low ? 0 : Math.min(o.bevel ?? 0.0006, r0 * 0.6, r1 * 0.6, Math.abs(z1 - z0) / 3);
+    const b = this.low || this.tiny(Math.max(r0, r1) * 2) ? 0 : Math.min(o.bevel ?? 0.0006, r0 * 0.6, r1 * 0.6, Math.abs(z1 - z0) / 3);
     return this.lathe(b ? [[0, z0], [r0 - b, z0], [r0, z0 + b], [r1, z1 - b], [r1 - b, z1], [0, z1]] : [[0, z0], [r0, z0], [r1, z1], [0, z1]], o);
   }
   /** pipe along z: outer radius r, open bore of radius `bore`, `depth` deep from the z1 end (default: right through) */
   pipe(z0: number, z1: number, r: number, bore: number, o: { bevel?: number; axis?: Axis; depth?: number; r1?: number; seg?: number } = {}) {
-    const b = this.low ? 0 : Math.min(o.bevel ?? 0.0006, (r - bore) * 0.45), R = o.r1 ?? r, d = o.depth;
+    const b = this.low || this.tiny(r * 2) ? 0 : Math.min(o.bevel ?? 0.0006, (r - bore) * 0.45), R = o.r1 ?? r, d = o.depth;
     const out: [number, number][] = b ? [[r - b, z0], [r, z0 + b], [R, z1 - b], [R - b, z1], [bore + b * 0.5, z1], [bore, z1 - b * 0.5]] : [[r, z0], [R, z1], [bore, z1]];
     return d === undefined ? this.lathe([...out, [bore, z0]], { ...o, ring: true }) : this.lathe([[0, z0], ...out, [bore, z1 - d], [0, z1 - d]], o);
   }
   sphere(x: number, y: number, z: number, r: number, sx = 1, sy = 1, sz = 1) {
-    const n = Math.max(4, Math.round(this.seg(r) / 2)), prof: [number, number][] = [];
+    const n = Math.max(4, Math.round(this.seg(r) * 0.42)), prof: [number, number][] = [];
     for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * PI; prof.push([i % n ? Math.cos(a) * r : 0, Math.sin(a) * r]); }
     const old = this.m; this.m = old.clone().multiply(new Matrix4().makeTranslation(x, y, z)).multiply(new Matrix4().makeScale(sx, sy, sz));
     this.lathe(prof, { axis: 'y' }); this.m = old; return this;
@@ -211,8 +217,8 @@ export class Builder {
   /** straight-sided screw or pin head on the side of the weapon, facing +x (mirrored by both()) */
   pin(x: number, y: number, z: number, r = 0.0025, h = 0.0008, slot = true) {
     return this.at({ x: x - 0.0008, y, z, ry: 90 }, () => {
-      if (slot && !this.low) this.lathe([[0, 0], [r, 0], [r, h + 0.0004], [r * 0.85, h + 0.0008], [r * 0.45, h + 0.0008], [r * 0.4, h - 0.0002], [0, h - 0.0002]], { seg: 10 });
-      else this.lathe([[0, 0], [r, 0], [r, h + 0.0008], [0, h + 0.0008]], { seg: this.low ? 6 : 10 });
+      if (slot && !this.low && !this.tiny(r * 4)) this.lathe([[0, 0], [r, 0], [r, h + 0.0004], [r * 0.85, h + 0.0008], [r * 0.45, h + 0.0008], [r * 0.4, h - 0.0002], [0, h - 0.0002]], { seg: 8 });
+      else this.lathe([[0, 0], [r, 0], [r, h + 0.0008], [0, h + 0.0008]], { seg: this.low ? 6 : 8 });
     });
   }
 }
@@ -223,19 +229,38 @@ export function placeMatrix(p: Place) {
 }
 export const vecMatrix = (pos: Vec, rot: Vec = [0, 0, 0]) => new Matrix4().compose(v3(...pos), new Quaternion().setFromEuler(new Euler(rot[0] * PI / 180, rot[1] * PI / 180, rot[2] * PI / 180, 'XYZ')), v3(1, 1, 1));
 
+// ------------------------------------------------------------------ fewer triangles, same shape
+const far = (p: Vector3, a: Vector3, b: Vector3) => { const d = b.clone().sub(a), l = d.lengthSq(), t = l ? clamp(p.clone().sub(a).dot(d) / l, 0, 1) : 0; return d.multiplyScalar(t).add(a).distanceTo(p); };
+/** which of n rows are needed (Douglas-Peucker on whole rows): a row may go if every one of its points lies within `slack` of the straight line between the rows that stay */
+function needed(n: number, columns: number, at: (row: number, column: number) => Vector3, slack: number, ends: number[], bend = 0) {
+  const keep = new Set(ends), split = (a: number, b: number) => {
+    let worst = slack, w = -1; for (let i = a + 1; i < b; i++) for (let k = 0; k < columns; k++) { const d = far(at(i % n, k), at(a, k), at(b % n, k)); if (d > worst) { worst = d; w = i; } }
+    // a round side must also not turn too far in one step, or it shades like a hard edge
+    if (w < 0 && bend && b - a > 1 && worst === slack) { let most = slack * 0.4; for (let k = 0; k < columns; k++) { const p = at(a, k), q = at(b % n, k), u = at(a + 1, k).clone().sub(p), v = q.clone().sub(at(b - 1, k)); if (u.lengthSq() < 1e-14 || v.lengthSq() < 1e-14 || u.angleTo(v) < bend) continue; for (let i = a + 1; i < b; i++) { const d = far(at(i, k), p, q); if (d > most) { most = d; w = i; } } } }
+    if (w > 0) { keep.add(w); split(a, w); split(w, b); }
+  };
+  for (let i = 1; i < ends.length; i++) split(ends[i - 1], ends[i]);
+  return [...keep].filter(i => i < n).sort((a, b) => a - b);
+}
+/** drops the cross-sections, and with `around` also the lines along the shape, that a flat or straight stretch does not need */
+export function thin(rings: Vector3[][], slack: number, around: boolean): Vector3[][] {
+  const n = rings[0].length, rows = needed(rings.length, n, (i, k) => rings[i][k], slack, [0, rings.length - 1]).map(i => rings[i]); if (!around || n < 7) return rows;
+  const third = Math.round(n / 3), cols = needed(n, rows.length, (k, i) => rows[i][k], slack, [0, third, 2 * third, n], slack < 0.0003 ? 0.42 : 0.56); return rows.map(r => cols.map(k => r[k]));
+}
+
 // ------------------------------------------------------------------ outlines
 type P = [number, number];
 const area = (o: ArrayLike<number>[]) => { let a = 0; for (let i = 0; i < o.length; i++) { const p = o[i], q = o[(i + 1) % o.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 const ccw = (o: P2[]) => (area(o as number[][]) < 0 ? [...o].reverse() : o);
 /** replaces corners that carry a radius by arcs. Convex radii are raised to `min` so that a bevel of that size cannot fold over. */
-export function fillet(o: P2[], min = 0, low = false): P[] {
+export function fillet(o: P2[], min = 0, low = false, slack = 0.0001): P[] {
   const out: P[] = [], n = o.length;
   for (let i = 0; i < n; i++) {
     const [x, y, r0 = 0] = o[i], a = o[(i + n - 1) % n], b = o[(i + 1) % n];
     const ax = a[0] - x, ay = a[1] - y, bx = b[0] - x, by = b[1] - y, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by), cos = clamp((ax * bx + ay * by) / (la * lb || 1), -1, 1), ang = Math.acos(cos), convex = -ax * by + ay * bx > 0;
     if (!r0 || ang > PI - 0.05 || ang < 0.02) { out.push([x, y]); continue; }
     const want = (convex ? Math.max(r0, min * 1.45) : r0) / Math.tan(ang / 2), t = Math.min(want, la * 0.499, lb * 0.499), r = t * Math.tan(ang / 2), turn = PI - ang;
-    const k = low ? Math.max(1, Math.round(turn / 0.8)) : r < 0.0012 ? 1 : r < 0.004 ? Math.max(2, Math.round(turn / 0.5)) : Math.max(2, Math.round(turn / 0.27));
+    const k = low ? Math.max(1, Math.round(turn / 0.8)) : r < 0.0012 ? 1 : Math.max(1, Math.round(turn / Math.max(0.2, 2 * Math.acos(Math.max(0, 1 - slack / r)))));
     const p: P = [x + ax / la * t, y + ay / la * t], q: P = [x + bx / lb * t, y + by / lb * t], mx = ax / la + bx / lb, my = ay / la + by / lb, ml = Math.hypot(mx, my) || 1, h = r / Math.sin(ang / 2), cx = x + mx / ml * h, cy = y + my / ml * h;
     let a0 = Math.atan2(p[1] - cy, p[0] - cx), a1 = Math.atan2(q[1] - cy, q[0] - cx); if (a1 - a0 > PI) a1 -= 2 * PI; if (a1 - a0 < -PI) a1 += 2 * PI;
     for (let j = 0; j <= k; j++) { const u = lerp(a0, a1, j / k); out.push([cx + Math.cos(u) * r, cy + Math.sin(u) * r]); }

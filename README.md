@@ -66,6 +66,11 @@ tests pick them up. Run `npm run thumbs` for the picture.
 
 ## Checked, and not checked
 
+Triangles go where shapes bend: `Builder.slack` in `src/core/mesh.ts` says how far a surface may lie from the ideal shape
+at each detail level, and rows of points that add less than that are left out. Before texturing, `src/bake/cull.ts` drops
+triangles buried inside another solid of the same node. Typical long guns come to about 2,500 / 4,700 / 6,500 triangles
+at low / mid / high; the heaviest one, fully fitted, to about 21,700 plus texture seams. The tests hold every style to a budget.
+
 Checked by the tests, for every style: closed solids without holes at all three detail levels, no loose pieces
 (judged by bounding boxes, so a small gap can slip through), every attachment on every mount, all sliders at their ends (low detail),
 same recipe same result, and every style's GLB through the Khronos validator without errors, with believable size and
