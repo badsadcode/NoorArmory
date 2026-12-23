@@ -35,12 +35,13 @@ export function randomRecipe(seed: number, type?: string, style?: string): Recip
   r.params = p; r.wear = +R.range(0.1, 0.8).toFixed(2); r.dirt = +R.range(0.05, 0.5).toFixed(2);
   // attachments: walk the mounts twice, because an attachment can bring its own mounts
   for (let pass = 0; pass < 2; pass++) for (const m of assemble(r).mounts) {
-    if (m.item || r.attachments[m.path] || !R.chance(MUST.has(m.kind) ? 1 : 0.3)) continue;
+    if (m.item || r.attachments[m.path] || !R.chance(MUST.has(m.kind) ? 1 : EXTRA.has(m.kind) ? 0.1 : 0.3)) continue;
     const list = optionsFor(m, d, r.style); if (list.length) r.attachments[m.path] = { type: R.pick(list).id, slide: +lerp(0.15, 0.85, R.next()).toFixed(2) };
   }
   return prune(r);
 }
 const MUST = new Set(['mag', 'mag_pistol', 'stock', 'pommel', 'nock']);
+const EXTRA = new Set(['butt', 'wrap', 'mark', 'panel', 'charm', 'sight_back', 'sight_side']); // one or two of these make a weapon somebody's own, six make it a Christmas tree
 
 /** throws out attachments that do not fit any more, for example after switching style */
 export function prune(r: Recipe): Recipe {

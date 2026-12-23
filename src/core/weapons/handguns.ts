@@ -3,7 +3,7 @@ import { mat } from '../materials';
 import { spline, v3 } from '../mesh';
 import { chambers, recoil } from '../motion';
 import { choice, slider, weapon } from '../registry';
-import { barrel, frontSight, pistolGrip, rail, SIDE_ROT, trigger, triggerGuard } from '../gunkit';
+import { barrel, frontSight, pistolGrip, rail, SIDE_ROT, trigger, triggerGuard, guardCharm } from '../gunkit';
 import { lockwork } from './long-old';
 
 weapon({
@@ -53,7 +53,7 @@ weapon({
     if (p.hammer) part('hammer', [0, y0 + 0.002, back + 0.002], s => { s.use('metal').at({ rx: -22 }, () => s.plate([[-0.004, -0.004], [0.005, -0.004], [0.004, 0.0145], [-0.001, 0.0225, 0.004], [-0.0085, 0.021, 0.004], [-0.0085, 0.0125, 0.004]], 0.0072, { bevel: 0.0008, holes: [[[-0.0055, 0.0145, 0.0015], [-0.0012, 0.0145, 0.0015], [-0.0012, 0.0185, 0.0015], [-0.0055, 0.0185, 0.0015]]] })); });
     // ---- mounts
     const A = p.gripAngle * Math.PI / 180, end = 0.034 - p.grip; // foot of the grip, following its lean
-    mount({ id: 'mag', label: 'Magazine', kind: 'mag_pistol', pos: [0, Math.cos(A) * (end - 0.002), -0.012 + Math.sin(A) * (end - 0.002)], host: { w: 0.0205, d: 0.036, lean: p.gripAngle } });
+    mount({ id: 'mag', label: 'Magazine', kind: 'mag_pistol', pos: [0, Math.cos(A) * (end - 0.002), -0.012 + Math.sin(A) * (end - 0.002)], host: { w: 0.0205, d: 0.036, lean: p.gripAngle } }); mount(guardCharm(-0.0035, 0.056, poly ? 0.0125 : 0.0095, 0.0034));
     mount({ id: 'muzzle', label: 'Muzzle', kind: 'muzzle', pos: [0, bore, muzzle - 0.002], host: { r: 0.0074, bore: 0.0046, pistol: 1 } });
     if (p.frame === 0) mount({ id: 'rail', label: 'Dust-cover rail', kind: 'pistol_rail', pos: [0, 0.0233, 0.078], rot: SIDE_ROT.under, range: [0.002, Math.max(0.024, dust - 0.084)] });
     if (p.cut) mount({ id: 'optic', label: 'Slide optic', kind: 'slide_cut', pos: [0, y1 - 0.0004, back + 0.036], host: { slide: 1 } });
@@ -100,7 +100,7 @@ weapon({
     }, chambers(n));
     part('hammer', [0, 0.05, -0.016], s => { s.use('small').at({ rx: -8 }, () => { s.plate([[-0.005, -0.008], [0.008, -0.008], [0.0095, 0.012], [0.0105, 0.0235, 0.002], [0.003, 0.0225, 0.003], [-0.006, 0.0255, 0.003], [-0.0145, 0.0305, 0.002], [-0.0135, 0.026, 0.003], [-0.004, 0.0135, 0.005]], 0.0074, { bevel: 0.001 }); }); });
     part('trigger', [0, 0.0215, 0.034], s => trigger(s, 'small', 0.0225));
-    if (p.top || p.underlug === 2) mount({ id: 'optic', label: 'Top strap', kind: 'drilled', pos: [0, top - 0.0008 + (p.top ? 0.005 : 0), (z0 + z1) / 2 + 0.01], host: { len: 0.07 } });
+    mount(guardCharm(-0.0065, 0.036, 0.0085, 0.0028)); if (p.top || p.underlug === 2) mount({ id: 'optic', label: 'Top strap', kind: 'drilled', pos: [0, top - 0.0008 + (p.top ? 0.005 : 0), (z0 + z1) / 2 + 0.01], host: { len: 0.07 } });
     anchor('muzzle_point', [0, bore, end]); anchor('hand_l_grip', [0.02, 0, 0.012]); anchor('sight_eye', [0, top + 0.006, -0.35]);
   },
 });

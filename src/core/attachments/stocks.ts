@@ -2,6 +2,7 @@
 import { mat } from '../materials';
 import { spline, v3, type Builder } from '../mesh';
 import { attachment, choice, slider } from '../registry';
+import { buttMounts } from '../sleeve';
 
 const poly = { label: 'Body', mat: mat('polymer') }, pad = { label: 'Butt pad', mat: mat('rubber') }, metal = { label: 'Metal parts', mat: mat('anodised', '#26282a') };
 const tube = (g: Builder, L: number, r: number) => { g.use('metal').rod(-L, 0.001, r, r, { bevel: 0.0012 }); g.pipe(-0.0085, -0.002, r + 0.0038, r - 0.002); for (let i = 0; i < 6 && !g.low; i++) g.at({ rz: i * 60 }, () => g.box(r + 0.0032, 0, -0.0052, 0.0026, 0.004, 0.006, 0.0004)); g.box(0, -r - 0.0015, -L / 2 - 0.01, 0.008, 0.006, L - 0.03, 0.001); };
@@ -21,8 +22,8 @@ attachment({
 });
 attachment({
   id: 'stock_fixed', label: 'Fixed synthetic stock', group: 'Stocks', fits: ['stock'], eras: ['modern', 'coldwar'], params: [slider('length', 'Length', 0.2, 0.29, 0.245, 'mm')], slots: { body: poly, pad },
-  build({ g, p, host }) {
-    const L = -p.length, h = host.h; g.use('body').loft([{ t: L, o: -0.044, w: 0.038, h: 0.126, e: 3.2 }, { t: L + 0.05, o: -0.036, w: 0.037, h: 0.108, e: 3 }, { t: L * 0.45, o: -0.013, w: 0.035, h: 0.063, e: 2.8 }, { t: -0.02, o: -0.002, w: 0.034, h: Math.min(0.042, h), e: 2.6 }, { t: 0.001, o: 0, w: 0.034, h: Math.min(0.04, h), e: 2.6 }], { steps: 5 });
+  build({ g, p, host, mount }) {
+    const L = -p.length, h = host.h; const keys = [{ t: L, o: -0.044, w: 0.038, h: 0.126, e: 3.2 }, { t: L + 0.05, o: -0.036, w: 0.037, h: 0.108, e: 3 }, { t: L * 0.45, o: -0.013, w: 0.035, h: 0.063, e: 2.8 }, { t: -0.02, o: -0.002, w: 0.034, h: Math.min(0.042, h), e: 2.6 }, { t: 0.001, o: 0, w: 0.034, h: Math.min(0.04, h), e: 2.6 }]; g.use('body').loft(keys, { steps: 5 }); buttMounts(keys, { shells: host.shells ?? 0 }).forEach(mount);
     buttpad(g, L, -0.106, 0.018, 0.0375, 0.009); g.both(() => g.pin(0.0172, -0.04, L + 0.03, 0.004, 0.0006));
   },
 });
@@ -54,8 +55,8 @@ attachment({
 });
 attachment({
   id: 'stock_wood', label: 'Wooden stock', group: 'Stocks', fits: ['stock'], eras: ['wartime', 'coldwar', 'modern'], params: [slider('length', 'Length', 0.2, 0.3, 0.25, 'mm'), slider('drop', 'Drop', 0.01, 0.07, 0.038, 'mm')], slots: { body: { label: 'Wood', mat: mat('beech', '#7d4826') }, metal: { label: 'Butt plate', mat: mat('parkerized') } },
-  build({ g, p, host }) {
-    const L = -p.length, h = Math.min(host.h, 0.05), d = p.drop; g.use('body', { grain: 'z' }).loft([{ t: L, o: -d - 0.012, w: 0.036, h: 0.116, e: 2.9 }, { t: L + 0.07, o: -d * 0.8 - 0.006, w: 0.037, h: 0.098, e: 2.8 }, { t: L * 0.45, o: -d * 0.4 - 0.007, w: 0.035, h: 0.066, e: 2.6 }, { t: -0.035, o: -h * 0.24, w: 0.032, h: h * 0.88, e: 2.6 }, { t: 0.002, o: -h * 0.22, w: 0.031, h: h * 0.92, e: 3.4 }], { steps: 5 });
+  build({ g, p, host, mount }) {
+    const L = -p.length, h = Math.min(host.h, 0.05), d = p.drop; const keys = [{ t: L, o: -d - 0.012, w: 0.036, h: 0.116, e: 2.9 }, { t: L + 0.07, o: -d * 0.8 - 0.006, w: 0.037, h: 0.098, e: 2.8 }, { t: L * 0.45, o: -d * 0.4 - 0.007, w: 0.035, h: 0.066, e: 2.6 }, { t: -0.035, o: -h * 0.24, w: 0.032, h: h * 0.88, e: 2.6 }, { t: 0.002, o: -h * 0.22, w: 0.031, h: h * 0.92, e: 3.4 }]; g.use('body', { grain: 'z' }).loft(keys, { steps: 5 }); buttMounts(keys, { shells: host.shells ?? 0 }).forEach(mount);
     g.use('metal').at({ y: -d - 0.012 }, () => g.loft([{ t: L - 0.006, w: 0.034, h: 0.113, e: 2.9 }, { t: L + 0.0005, w: 0.0365, h: 0.1165, e: 2.9 }], { linear: true })); g.both(() => g.at({ x: 0.0178, y: -d - 0.024, z: L + 0.05 }, () => g.box(0, 0, 0, 0.003, 0.008, 0.03, 0.0008)));
   },
 });

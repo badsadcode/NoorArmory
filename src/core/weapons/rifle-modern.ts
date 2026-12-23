@@ -3,7 +3,7 @@ import { mat } from '../materials';
 import type { Builder } from '../mesh';
 import { recoil, slides } from '../motion';
 import { choice, slider, weapon } from '../registry';
-import { barrel, BORE, pistolGrip, rail, RAIL_H, SIDE_ROT, sideMounts, trigger, triggerGuard } from '../gunkit';
+import { barrel, BORE, pistolGrip, rail, RAIL_H, SIDE_ROT, sideMounts, trigger, triggerGuard, sidePanel } from '../gunkit';
 
 const Y = BORE, TOP = 0.104, Z0 = -0.054, Z1 = 0.148;
 
@@ -56,6 +56,7 @@ weapon({
   styles: {
     carbine: { label: 'Patrol carbine', era: 'modern', loadout: { optic: 'red_dot', muzzle: 'flash_hider', mag: 'box_mag', stock: 'stock_collapsible', under: { type: 'foregrip', slide: 0.65 } } },
     tan: { label: 'Desert carbine', era: 'modern', params: { barrel: 0.29, guard: 0.24 }, mats: { metal: mat('paint', '#8f7b5b'), guard: mat('paint', '#94815f'), grip: mat('polymer', '#7a6a50') }, loadout: { optic: 'holo_sight', muzzle: 'suppressor', mag: { type: 'box_mag', mats: { body: mat('polymer', '#7a6a50') } }, stock: { type: 'stock_collapsible', mats: { body: mat('polymer', '#7a6a50') } }, under: { type: 'angled_grip', slide: 0.6 }, left: { type: 'flashlight', slide: 0.95 } } },
+    grenadier: { label: 'Grenadier carbine', era: 'modern', loadout: { optic: { type: 'red_dot', slide: 0.7 }, 'optic/behind': 'magnifier', muzzle: 'flash_hider', mag: 'taped_mags', stock: 'stock_collapsible', under: { type: 'launcher_under', slide: 0.45 }, panel: { type: 'tally_marks', params: { count: 7 } } } },
     marksman: { label: 'Marksman rifle', era: 'modern', params: { barrel: 0.5, guard: 0.38, heavy: 1.25, scale: 1.05 }, mats: { guard: mat('anodised', '#2b2d2c') }, loadout: { optic: { type: 'scope', params: { length: 0.3 } }, muzzle: 'muzzle_brake', mag: { type: 'box_mag', params: { rounds: 20 } }, stock: 'stock_precision', under: { type: 'bipod', slide: 0.95 } } },
     service: { label: 'Cold War service rifle', era: 'coldwar', params: { barrel: 0.49, guard: 0.3, guardType: 2, heavy: 0.85, gripAngle: 26 }, mats: { metal: mat('anodised', '#3a3c3f'), guard: mat('polymer', '#1d1e1f') }, fixed: ['guardType'], loadout: { muzzle: 'flash_hider', mag: { type: 'box_mag', params: { rounds: 20, curve: 0 }, mats: { body: mat('anodised', '#54575a') } }, stock: 'stock_fixed', optic: 'carry_handle' } },
   },
@@ -105,7 +106,7 @@ weapon({
     mount({ id: 'muzzle', label: 'Muzzle', kind: 'muzzle', pos: [0, Y, muzzle - 0.0145], host: { r: 0.0064, bore: 0.003, out: r } });
     mount({ id: 'mag', label: 'Magazine well', kind: 'mag', pos: [0, -0.002, 0.108], host: { w: 0.0225, d: 0.0585, lean: -6, curve: 0.55 } });
     mount({ id: 'stock', label: 'Stock', kind: 'stock', pos: [0, Y - 0.004, Z0 - 0.0055], host: { r: 0.0145, h: 0.05 } });
-    mount({ id: 'sling', label: 'Sling loops', kind: 'sling', pos: [guard.side * 0.8, Y - 0.014, gz - 0.03], host: { dx: 0.0165 - guard.side * 0.8, dy: -0.018, dz: Z0 - 0.002 - gz + 0.03 } });
+    mount(sidePanel(0.0169 * k, 0.0195, 0.111, 0.05, 0.022)); mount({ id: 'sling', label: 'Sling loops', kind: 'sling', pos: [guard.side * 0.8, Y - 0.014, gz - 0.03], host: { dx: 0.0165 - guard.side * 0.8, dy: -0.018, dz: Z0 - 0.002 - gz + 0.03 } });
     if (p.guardType === 2) { // fixed sight post on the gas block
       g.use('barrel').plate([[gz + 0.012, Y - 0.014, 0.003], [gz + 0.046, Y - 0.014, 0.003], [gz + 0.04, Y + 0.016], [gz + 0.026, TOP + 0.034, 0.003], [gz + 0.017, TOP + 0.034, 0.003], [gz + 0.013, Y + 0.02]], 0.014, { bevel: 0.0015, holes: [[[gz + 0.0185, Y + 0.022, 0.002], [gz + 0.032, Y + 0.022, 0.002], [gz + 0.0245, TOP + 0.017, 0.002], [gz + 0.0185, TOP + 0.017, 0.002]]] });
       g.at({ y: Y }, () => g.pipe(gz + 0.011, gz + 0.047, 0.0125, r * 0.9)); g.at({ z: gz + 0.0215 }, () => g.rod(TOP + 0.03, TOP + 0.042, 0.0011, 0.0009, { axis: 'y' }));

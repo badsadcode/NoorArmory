@@ -3,6 +3,7 @@ import { Matrix4 } from 'three';
 import { ATTACHMENTS, WEAPONS } from './catalog';
 import { Builder, vecMatrix, type Mesh } from './mesh';
 import { clamp, hashText, lerp, Rng } from './rng';
+import { charmMount } from './sleeve';
 import type { AttachmentDef, AttachmentInst, BuildCtx, Era, MatInst, Model, ModelNode, MountDef, Params, Recipe, ResolvedMount, StyleDef, WeaponDef } from './types';
 
 const defaults = (list: { id: string; def: number }[]): Params => Object.fromEntries(list.map(p => [p.id, p.def]));
@@ -20,6 +21,7 @@ const inEra = (list: Era[] | undefined, era: Era) => !list || list.includes(era)
 export function fits(a: AttachmentDef, m: MountDef & { world?: Matrix4 }, d: WeaponDef, style: string) {
   const up = m.world ? m.world.elements[5] : 1; // how far the mount's own "up" points up on the weapon
   if (a.facing && (m.kind === 'rail' || m.kind === 'slot') && (a.facing === 'up' ? up < 0.5 : up > -0.5)) return false;
+  if (a.room && m.range && m.range[1] - m.range[0] < a.room) return false;
   return a.fits.includes(m.kind) && inEra(a.eras, styleOf(d, style).era) && (!a.when || a.when(m.host ?? {}));
 }
 export const optionsFor = (m: MountDef & { world?: Matrix4 }, d: WeaponDef, style: string) => Object.values(ATTACHMENTS).filter(a => fits(a, m, d, style));
@@ -44,7 +46,7 @@ export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
     build({
       g, p, host, style: recipe.style, rng: new Rng(hashText(seedText) ^ recipe.seed),
       part(name, pivot, fn, motion) { const b = new Builder(recipe.detail, opt.glass); fn(b); if (b.mesh.tri.length) node({ name: prefix + name, owner, parent: self, matrix: vecMatrix(pivot), mesh: b.mesh, kind: 'part', motion }); },
-      mount(m) { mine.push(m); },
+      mount(m) { mine.push(m); if (m.kind === 'sling' && m.host?.charm !== 0) mine.push(charmMount(m.pos, 0.004, 0.007, m.pos[0] > 0.005 ? 1 : 0)); }, // whatever holds a sling can hold a charm
       anchor(id, pos, rot) { node({ name: prefix + id, owner, parent: self, matrix: vecMatrix(pos, rot), kind: 'anchor' }); },
     });
     if (g.mesh.tri.length) nodes[self].mesh = g.mesh as Mesh;
@@ -56,9 +58,10 @@ export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
       if (!a || !fits(a, rm, def, recipe.style)) { model.dropped.push(path); continue; }
       rm.item = inst; if (opt.bare) continue;
       const ap = attachmentParams(a, inst), z = slidePos(m, inst.slide ?? 0.5, a.length?.(ap) ?? 0);
+      if (m.range) rm.host = { ...m.host, back: z - m.range[0] }; // how much rail is left behind it
       mats[path] = attachmentMats(a, inst);
       const an = node({ name: 'attachment_' + path.replace(/\//g, '_'), owner: path, parent: n, matrix: new Matrix4().makeTranslation(0, 0, z), kind: 'attachment' });
-      run(an, path, a.build, ap, m.host ?? {}, a.id + path);
+      run(an, path, a.build, ap, rm.host ?? {}, a.id + path);
     }
   };
   const root = node({ name: 'weapon', owner: '', parent: -1, matrix: new Matrix4(), kind: 'body' });

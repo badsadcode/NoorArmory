@@ -1,5 +1,5 @@
 /** Science-fiction guns. Invented shapes with the same mounts and grip rules as the real ones; `emitter` and `cell` take the energy parts. */
-import { boltHandle, gripSet, panel, port, rail, RAIL_H, SIDE_ROT, sideMounts, vents } from '../gunkit';
+import { boltHandle, gripSet, panel, port, rail, RAIL_H, SIDE_ROT, sideMounts, vents, guardCharm } from '../gunkit';
 import { mat } from '../materials';
 import { type Builder, type P2, spline, v3 } from '../mesh';
 import { boltAction } from '../motion';
@@ -28,7 +28,7 @@ weapon({
     g.at({ y }, () => { g.use('metal').rod(z1 - 0.035, m, 0.0125, 0.0115, { bevel: 0.0014 }); g.use('glow').rod(m - 0.001, m + 0.0006, 0.007); g.use('metal'); for (let i = 0; i < Math.floor(p.barrel / 0.016); i++) g.pipe(z1 + 0.006 + i * 0.016, z1 + 0.012 + i * 0.016, 0.0142, 0.009, { bevel: 0.001 }); });
     gripSet(g, part, { y: 0.032, angle: p.gripAngle, len: 0.098, w: 0.031, d: 0.047, guard: 'frame', square: true, fingers: true, trigger: 'metal' }); const zc = Math.min(0.13, z1 - 0.034); if (zc > 0.1) { g.use('frame').box(0, 0.03, zc, 0.029, 0.016, 0.04, 0.002); mount({ id: 'cell', label: 'Power cell', kind: 'cell', pos: [0, 0.0235, zc], host: { w: 0.0235, d: 0.031 } }); } else mount({ id: 'cell', label: 'Power cell', kind: 'cell', pos: [0, 0.0295, 0.0855], host: { w: 0.02, d: 0.02 } });
     if (z1 - 0.055 - (z0 + 0.022) > 0.05) { rail(g, z0 + 0.024, z1 - 0.054, y1 + RAIL_H - 0.0008, 'metal'); mount({ id: 'optic', label: 'Top rail', kind: 'rail', pos: [0, y1 + RAIL_H - 0.0008, 0], range: [z0 + 0.026, z1 - 0.056] }); }
-    mount({ id: 'emitter', label: 'Emitter', kind: 'emitter', pos: [0, y, m], host: { r: 0.0115 } }); anchor('muzzle_point', [0, y, m]); anchor('hand_l_grip', [0.02, 0, 0.012]); anchor('sight_eye', [0, y1 + 0.02, -0.35]);
+    mount(guardCharm(0, 0.055)); mount({ id: 'emitter', label: 'Emitter', kind: 'emitter', pos: [0, y, m], host: { r: 0.0115 } }); anchor('muzzle_point', [0, y, m]); anchor('hand_l_grip', [0.02, 0, 0.012]); anchor('sight_eye', [0, y1 + 0.02, -0.35]);
   },
 });
 

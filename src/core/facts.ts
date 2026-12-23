@@ -13,7 +13,7 @@ import type { MatInst, Model } from './types';
 export type Feed = 'magazine' | 'clip' | 'single' | 'cylinder' | 'belt' | 'cell' | 'none';
 /** what happens at a shot. `auto` and `semi` cycle by themselves; the rest is worked by hand between shots, or not at all */
 export type Action = 'auto' | 'semi' | 'bolt' | 'lever' | 'pump' | 'break' | 'revolver' | 'muzzle' | 'rotary' | 'energy' | 'launcher' | 'string' | 'none';
-export interface Facts { /** kilograms, estimated from the shape and materials */ mass: number; feed: Feed; /** what it holds when full; left out for energy weapons, whose charge is up to the game */ rounds?: number; /** key of calibres.ts */ calibre?: string; action: Action }
+export interface Facts { /** a gun under the barrel */ second?: Omit<Facts, 'mass' | 'second'>; /** kilograms, estimated from the shape and materials */ mass: number; feed: Feed; /** what it holds when full; left out for energy weapons, whose charge is up to the game */ rounds?: number; /** key of calibres.ts */ calibre?: string; action: Action }
 
 type Gun = { action: Action; feed: Feed; calibre?: string; rounds?: number };
 type P = Record<string, number>;
@@ -51,6 +51,7 @@ const GUNS: Record<string, (p: P, style: string) => Gun> = {
 /** rounds in a magazine attachment. `base` is what the weapon's own flush pistol magazine holds. */
 export function magazineRounds(type: string, p: P, calibre: string, base = 15): number | undefined {
   const fat = CALIBRES[calibre].base * 2;
+  if (type === 'taped_mags') return 2 * magazineRounds('box_mag', p, calibre)!;
   if (type === 'box_mag' || type === 'steel_mag') return Math.max(1, Math.round(p.rounds * (calibre === 'shotgun' ? 0.31 : calibre === 'rifle_heavy' ? 0.5 : 1))); // the slider counts slim rounds
   if (type === 'pistol_mag') return base + Math.floor(p.extend / (base > 10 ? 0.0055 : 0.0115));
   if (type === 'drum_mag' || type === 'pistol_drum') return Math.max(6, Math.round(52 * (p.radius / 0.06) ** 2 * ((p.depth ?? 0.044) / 0.052) * Math.min(1, 0.0125 / fat) ** 3));
@@ -78,11 +79,11 @@ const share = new Map<string, number>(); // how much of a type's solid volume is
 
 export function weaponFacts(m: Model): Facts {
   const { recipe: r, def } = m, p = weaponParams(def, r), g = GUNS[r.type]?.(p, r.style) ?? (KG[r.type] && (def.hold === 'gun' || def.hold === 'pistol') ? cell : { action: 'none' as const, feed: 'none' as const });
-  let rounds = g.rounds;
+  let rounds = g.rounds; const second = m.mounts.map(x => x.item && ATTACHMENTS[x.item.type].gun).find(Boolean);
   for (const x of m.mounts) if (g.calibre && x.item && (x.kind === 'mag' || x.kind === 'mag_pistol')) rounds = magazineRounds(x.item.type, attachmentParams(ATTACHMENTS[x.item.type], x.item), g.calibre, g.rounds) ?? rounds; else if (!x.item && (x.kind === 'mag' || x.kind === 'mag_pistol')) rounds = 0;
   const own1 = `${r.type}:${r.style}`, key = own1 in KG ? own1 : r.type; let k = share.get(key);
   if (k === undefined) { const kg = KG[key]; k = kg ? kg / solidMass(assemble({ ...makeRecipe(r.type, key === r.type ? undefined : r.style), detail: 'low' }), true) : 1; share.set(key, k); }
   // attachments are mostly hollow too
   const own = solidMass(m, true), all = solidMass(m), mass = def.mass?.(p, r.style) ?? own * k + (all - own) * 0.25;
-  return { mass: +mass.toPrecision(3), feed: g.feed, ...(rounds === undefined ? {} : { rounds }), ...(g.calibre ? { calibre: g.calibre } : {}), action: g.action };
+  return { mass: +mass.toPrecision(3), feed: g.feed, ...(rounds === undefined ? {} : { rounds }), ...(g.calibre ? { calibre: g.calibre } : {}), action: g.action, ...(second ? { second } : {}) };
 }

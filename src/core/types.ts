@@ -9,6 +9,7 @@ import type { Matrix4 } from 'three';
 import type { Builder, Mesh } from './mesh';
 import type { Motion } from './motion';
 import type { Rng } from './rng';
+import type { Action, Feed } from './facts';
 
 export type Vec = [number, number, number];
 export type Family = 'Handguns' | 'Long guns' | 'Knives' | 'Swords' | 'Axes & blunt' | 'Polearms' | 'Bows' | 'Crossbows' | 'Staves' | 'Throwables' | 'Ammunition';
@@ -49,7 +50,9 @@ export type MountKind =
   | 'rail' | 'slot' | 'pistol_rail' | 'slide_cut' | 'side_plate' | 'drilled'
   | 'muzzle' | 'choke' | 'bayonet' | 'mag' | 'mag_pistol' | 'stock' | 'sling'
   | 'emitter' | 'cell'                           // energy weapons: what sits at the front, what powers it
-  | 'pommel' | 'tassel' | 'haft' | 'butt'
+  | 'pommel' | 'tassel' | 'haft'
+  | 'butt' | 'wrap' | 'mark' | 'panel' | 'charm' // what owners add: round the stock, round a haft or barrel, marks on a stock, a flat side, a bar to hang things on (sleeve.ts)
+  | 'sight_back' | 'sight_side'                  // on a sight: right behind it, and beside its tube
   | 'bow_stab' | 'bow_sight' | 'bow_quiver' | 'bow_rest' | 'nock' | 'bolt' | 'stirrup' | 'staff_head';
 
 export interface MountDef {
@@ -96,7 +99,7 @@ export interface WeaponDef {
   mass?(p: Params, style: string): number;
   build(c: BuildCtx): void;
 }
-export type AttachmentGroup = 'Optics' | 'Muzzle' | 'Under barrel' | 'Lights & lasers' | 'Rails' | 'Magazines' | 'Stocks' | 'Slings' | 'Fittings' | 'Archery' | 'Energy';
+export type AttachmentGroup = 'Optics' | 'Muzzle' | 'Under barrel' | 'Lights & lasers' | 'Rails' | 'Magazines' | 'Stocks' | 'Slings' | 'Fittings' | 'Archery' | 'Energy' | 'Wraps & charms';
 export interface AttachmentDef {
   id: string; label: string; group: AttachmentGroup;
   fits: MountKind[];
@@ -108,6 +111,10 @@ export interface AttachmentDef {
   facing?: 'up' | 'down';
   /** how much of a rail it covers, so it never hangs off the end */
   length?: (p: Params) => number;
+  /** the shortest rail or slot it is offered on, metres */
+  room?: number;
+  /** it is a gun of its own: goes into the facts as `second` */
+  gun?: { action: Action; feed: Feed; calibre: string; rounds: number };
   params: ParamDef[];
   slots: Record<string, { label: string; mat: MatInst }>;
   build(c: BuildCtx): void;

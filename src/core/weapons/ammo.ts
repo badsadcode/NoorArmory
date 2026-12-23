@@ -12,7 +12,7 @@ const era = (k: string): StyleDef['era'] => (k === 'musket' ? 'gunpowder' : 'mod
 const styles = (name: (c: Calibre) => string, skip: string[], more: (k: string, c: Calibre) => Partial<StyleDef>) => Object.fromEntries(Object.entries(CALIBRES).filter(([k]) => !skip.includes(k)).map(([k, c]) => [k, { label: name(c), era: era(k), ...more(k, c) }]));
 
 /** one round standing on its base at the origin, pointing up. Slots: hull, bullet, base, mark. `n` = sides. */
-function round(g: Builder, c: Calibre, n?: number) {
+export function round(g: Builder, c: Calibre, n?: number) {
   const { base: R, mouth: r, bullet: b, total: T } = c, L = c.case, o = { axis: 'y' as const, seg: n ?? Math.max(g.low ? 8 : 16, g.seg(R)) }, e = R * 0.12;
   if (c.nose === 'ball') { // paper twisted shut over a ball
     g.use('hull', { grain: 'y' }).lathe([[0, 0], [R * 0.8, 0], [R, R * 0.2], [R * 0.97, L * 0.72], [R, L * 0.8], [R * 0.98, L * 0.93], [R * 0.5, L * 1.04], [R * 0.22, L * 1.08], [R * 0.45, T], [0, T]], o); g.use('mark').lathe([[R * 0.99, L * 0.7], [R * 1.06, L * 0.705], [R * 1.06, L * 0.725], [R * 0.99, L * 0.73]], { ...o, ring: true }); return;

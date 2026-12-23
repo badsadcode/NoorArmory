@@ -143,6 +143,13 @@ attachment({
   build({ g, p, mount }) { const L = p.length / 2; rail(g, -L, L, RAIL_H + 0.0005, 'body'); g.use('body'); mount({ id: 'rail', label: 'On this rail', kind: 'rail', pos: [0, RAIL_H + 0.0005, 0], range: [-L, L] }); },
 });
 attachment({
+  id: 'rail_cover', label: 'Rail cover', group: 'Rails', fits: ['rail', 'slot'], eras: ['modern'], length: p => p.length, params: [slider('length', 'Length', 0.05, 0.17, 0.1, 'mm', 0.01), choice('shape', 'Surface', ['Ribbed', 'Ladder'])], slots: { body: poly },
+  build({ g, p }) {
+    const L = p.length / 2, n = Math.round(p.length / 0.01); g.use('body').prism([[-0.0126, -0.0058, 0.0012], [-0.0098, -0.0062], [-0.0098, 0.0002], [0.0098, 0.0002], [0.0098, -0.0062], [0.0126, -0.0058, 0.0012], [0.0128, 0.0014, 0.0022], [0.0094, 0.0042, 0.002], [-0.0094, 0.0042, 0.002], [-0.0128, 0.0014, 0.0022]], -L, L, { bevel: 0.0008 });
+    if (p.shape) for (let i = 0; i < n; i++) g.box(0, 0.0046, -L + 0.01 * (i + 0.5), 0.0165, 0.0034, 0.0052, 0.0008); else g.use('body', { pattern: 'ribs', size: 0.0036, grain: 'z' }).prism([[-0.0088, 0.003], [0.0088, 0.003], [0.0074, 0.0056, 0.001], [-0.0074, 0.0056, 0.001]], -L + 0.004, L - 0.004, { bevel: 0.0006 });
+  },
+});
+attachment({
   id: 'rail_riser', label: 'Rail riser', group: 'Rails', fits: ['rail'], eras: ['modern', 'coldwar'], length: p => p.length, params: [slider('length', 'Length', 0.04, 0.14, 0.08, 'mm', 0.01), slider('height', 'Height', 0.01, 0.03, 0.016, 'mm')], slots: { body },
   build({ g, p, mount }) { const L = p.length / 2, h = p.height; railClamp(g, 0, p.length * 0.9, 0.004); g.use('body').plate([[-L, 0.003], [L, 0.003], [L, h - RAIL_H + 0.0004], [-L, h - RAIL_H + 0.0004]], 0.0158, { bevel: 0.0008, holes: h > 0.017 ? [[[-L * 0.7, 0.0055, 0.002], [L * 0.7, 0.0055, 0.002], [L * 0.7, h - RAIL_H - 0.0015, 0.002], [-L * 0.7, h - RAIL_H - 0.0015, 0.002]]] : [] }); rail(g, -L, L, h, 'body'); mount({ id: 'rail', label: 'On the riser', kind: 'rail', pos: [0, h, 0], range: [-L, L] }); },
 });

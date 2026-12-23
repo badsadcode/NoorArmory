@@ -28,10 +28,15 @@ npm start
 
 ## What is in it
 
-67 weapon types in 270 styles, and 72 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
+67 weapon types in 273 styles, and 89 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
 invented ones: modern sci-fi, classic sci-fi, steampunk and built from scrap. There are also grenades, a bottle with a
 rag, tools that end up as weapons, and a round, an empty case and a box for every calibre, plus loose magazines. A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
 (`.armory`) are that recipe as JSON.
+
+Besides the usual sights, grips and muzzle parts there are second guns under the barrel, a magnifier that sits behind
+another sight, and what owners add themselves: wraps, tape, barbed wire, charms, tallies, cheek rests and spare rounds.
+A place only shows up where there is room for it: the magnifier needs free rail behind the sight, a second gun needs a
+long enough rail. Things that go round a stock or a haft follow its real shape (`src/core/sleeve.ts`).
 
 ## Into AvatarLab
 
@@ -57,7 +62,7 @@ Export options besides the ones above:
 | Option | What you get |
 | --- | --- |
 | Keep moving parts apart | slide, bolt, trigger, hammer, cylinder, magazine... as nodes, each with `extras.noor.motion` |
-| Animations | glTF clips `Fire`, `Cycle` and `Reload`, made from the same motion data, where the weapon has them |
+| Animations | glTF clips `Fire`, `Cycle` and `Reload` (and `FireSecond` and `ReloadSecond` for a gun under the barrel), made from the same motion data, where the weapon has them |
 | Clear glass | see-through panes; scopes are hollow, so the view from `sight_eye` goes right through |
 | Simpler versions | `<name>.lod1.glb` (up to about 2,000 triangles) and `<name>.lod2.glb` (about 700); levels that would save little are skipped |
 | Noor Interchange files | `<name>.noor.json` and `<name>.recipe.json`; the app opens the recipe again |
@@ -73,7 +78,8 @@ A motion, in the space of its own node, counted from the drawn pose (metres, or 
 (possibly of another part). `type: "stretch"` is a string whose middle moves and whose ends stay. When a part slides and turns, slide first, then turn.
 
 The root's `extras.armory` also says `mass` (kg, an estimate), `feed` (magazine, clip, single, cylinder, belt, cell, none),
-`rounds`, `calibre` (the same names as the ammunition styles) and `action`.
+`rounds`, `calibre` (the same names as the ammunition styles) and `action`. A gun under the barrel is described the same way in `second`,
+and its muzzle is `secondMuzzle`.
 
 Loose ammunition stands on its underside: origin at the bottom centre. A loose magazine has its origin at the mouth and hangs
 along -Y, like the magazines on the guns.

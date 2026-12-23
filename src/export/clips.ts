@@ -1,5 +1,5 @@
 /**
- * Ready-made animation clips, built from the motions in core/motion.ts: Fire, Cycle and Reload.
+ * Ready-made animation clips, built from the motions in core/motion.ts: Fire, Cycle and Reload, and FireSecond and ReloadSecond.
  * Every clip starts and ends in the drawn pose, except that a cylinder ends one chamber further, which looks the same.
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -39,6 +39,9 @@ const PLAN: Record<string, (part: string, q: Motion, a: Action) => Track | undef
     if (q.action === 'open' && a === 'break') return part === 'latch' ? there(0, 0.1, 0.25, 0.4) : there(0.1, 0.45, 1.2, 1.55);
     return undefined;
   },
+  // a second gun under the barrel has clips of its own
+  FireSecond: (_, q) => (q.action === 'launch' ? there(0, 0.05, 0.12, 0.22) : undefined),
+  ReloadSecond: (_, q) => (q.action === 'load' ? there(0, 0.3, 0.9, 1.2) : undefined),
 };
 
 /** where the node is when its motions have run this far */

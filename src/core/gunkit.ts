@@ -1,5 +1,6 @@
 /** Parts that many firearms and their attachments share. All in the grip frame: bore along +Z, +Y up. */
 import { type Builder, type P2, spline, v3 } from './mesh';
+import { buttMounts, charmMount } from './sleeve';
 import type { MountDef, Vec } from './types';
 
 /** height of the bore above the palm */
@@ -37,11 +38,11 @@ export function pistolGrip(g: Builder, o: { slot?: string; w?: number; d?: numbe
 }
 /**
  * Wooden long-gun stock in one piece: forend, wrist and butt.
- * `front` = z of the forend tip, `drop` = how far the butt hangs below the bore line, `grip` 0 straight wrist .. 1 half pistol grip.
+ * Returns the mounts on the butt. `front` = z of the forend tip, `drop` = how far the butt hangs below the bore line, `grip` 0 straight wrist .. 1 half pistol grip.
  */
 export function woodStock(g: Builder, o: { front: number; back?: number; y?: number; w?: number; fore?: number; drop?: number; grip?: number; comb?: number; slot?: string; plate?: string; checker?: boolean }) {
   const y = o.y ?? 0.052, w = o.w ?? 0.042, h = o.fore ?? 0.036, back = o.back ?? -0.315, drop = o.drop ?? 0.055, q = o.grip ?? 0.5, slot = o.slot ?? 'stock', comb = o.comb ?? 0;
-  g.use(slot, { grain: 'z' }).loft([
+  const keys = [
     { t: back, o: -drop + 0.012, w: 0.04, h: 0.122, e: 3 },
     { t: back + 0.1, o: -drop + 0.026 + comb * 0.5, w: 0.039, h: 0.105 + comb, e: 2.9 },
     { t: back + 0.18, o: -drop * 0.5 + 0.017 + comb * 0.3, w: 0.037, h: 0.082 + comb * 0.5, e: 2.7 },
@@ -53,11 +54,13 @@ export function woodStock(g: Builder, o: { front: number; back?: number; y?: num
     { t: 0.22, o: y - 0.001, w, h: h * 1.08, e: 3 },
     { t: o.front - 0.02, o: y + 0.003, w: w * 0.86, h: h * 0.86, e: 2.7 },
     { t: o.front, o: y + 0.004, w: w * 0.8, h: h * 0.8, e: 2.6 },
-  ], { steps: 5, round: 0.004 });
+  ];
+  g.use(slot, { grain: 'z' }).loft(keys, { steps: 5, round: 0.004 });
   if (q > 0.3) g.at({ y: 0.006, z: -0.046, rx: 54 - q * 12 }, () => g.loft([{ t: -0.036 - q * 0.022, w: 0.034, h: 0.044, e: 2.6 }, { t: -0.03, w: 0.0335, h: 0.052, e: 2.5 }, { t: 0.0, w: 0.033, h: 0.056, e: 2.4 }, { t: 0.02, w: 0.03, h: 0.05, e: 2.4 }], { axis: 'y', round: 0.004, steps: 3 }));
   if (o.checker) { g.use(slot, { pattern: 'checker', size: 0.0018 }); g.both(() => g.at({ x: w / 2 * 0.93, y: y - 0.002, z: (0.24 + o.front) / 2 - 0.02 }, () => g.plate([[-0.075, -0.009, 0.004], [0.075, -0.007, 0.004], [0.062, 0.008, 0.004], [-0.068, 0.009, 0.004]], 0.0032, { bevel: 0.0006 }))); }
   // butt plate
   g.use(o.plate ?? 'metal').at({ z: back - 0.0058, y: -drop + 0.012 }, () => g.loft([{ t: 0, w: 0.037, h: 0.119, e: 3 }, { t: 0.0055, w: 0.0405, h: 0.1225, e: 3 }], { linear: true }));
+  return buttMounts(keys);
 }
 /** round barrel with steps: [z, radius] list, then an open muzzle */
 export function barrel(g: Builder, steps: [number, number][], bore: number, slot = 'barrel', seg?: number) {
@@ -86,8 +89,8 @@ export function boltHandle(g: Builder, o: { bent?: boolean; len?: number; slot?:
   });
 }
 
-
-
+/** something to hang a charm from on a weapon without sling loops: the lower front corner of a trigger guard whose bar is w wide and h thick, its underside at y */
+export const guardCharm = (y: number, z: number, w = 0.012, h = 0.003): MountDef => charmMount([0, y + h / 2, z], w, h);
 type Part = (name: string, pivot: Vec, fn: (g: Builder) => void) => void;
 /** pistol grip, trigger guard and trigger under a receiver whose lower edge is at y */
 export function gripSet(g: Builder, part: Part, o: { y?: number; angle?: number; w?: number; d?: number; len?: number; grip?: string; guard?: string; trigger?: string; pattern?: 'stipple' | 'checker'; fingers?: boolean; square?: boolean; drop?: number; front?: number } = {}) {
@@ -105,3 +108,5 @@ export function vents(g: Builder, x: number, y: number, z0: number, z1: number, 
 }
 /** ejection port with the bolt showing, on the right */
 export const port = (g: Builder, x: number, y: number, z: number, h: number, l: number, bolt = 'bolt') => g.right(() => { g.use('dark').box(x, y, z, 0.0012, h, l, 0); g.use(bolt).box(x + 0.0003, y - h * 0.08, z - l * 0.06, 0.0012, h * 0.62, l * 0.84, 0); });
+/** a flat stretch of the left side, l long and h high, centred on (y, z) at distance x: shell holders on shotguns, tallies on anything */
+export const sidePanel = (x: number, y: number, z: number, l: number, h: number, shells = 0): MountDef => ({ id: 'panel', label: 'Left side of the receiver', kind: 'panel', pos: [x, y, z], rot: SIDE_ROT.left, host: { l, h, shells } });

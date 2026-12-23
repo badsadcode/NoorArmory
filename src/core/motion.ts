@@ -9,7 +9,7 @@
 import type { Model, ModelNode, Vec } from './types';
 
 export interface Motion {
-  /** what a game would call it: pull, cock, recoil, lift, open, step, spin, remove, fold, release, draw */
+  /** what a game would call it: pull, cock, recoil, lift, open, step, spin, remove, fold, release, draw, swing; launch and load belong to a second gun under the barrel */
   action: string;
   /** `stretch`: only the middle of the part moves, its ends stay (strings) */
   type: 'slide' | 'turn' | 'stretch';

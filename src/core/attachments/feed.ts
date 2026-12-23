@@ -1,7 +1,7 @@
 /** Magazines. Origin at the mouth of the well; they hang along -Y. host: w, d = inner size of the well, lean = tilt in degrees, curve = usual curvature. */
 import { mat } from '../materials';
 import type { Builder, P2 } from '../mesh';
-import { attachment, choice, slider } from '../registry';
+import { ATTACHMENTS, attachment, choice, slider } from '../registry';
 
 const poly = { label: 'Body', mat: mat('polymer', '#26282a') }, steel = { label: 'Body', mat: mat('parkerized', '#2c2e2d') };
 /** outline of a bent box: starts level, bends forwards by `bend` radians over its length */
@@ -38,6 +38,20 @@ attachment({
       for (const s of [-0.3, -0.05, 0.2]) { const m = bent(d * 0.12, -0.02, L - 0.028, bend, g.low); g.at({ z: s * d }, () => g.plate(m.outline, w + 0.003, { bevel: 0.0014 })); }
       const spine = bent(0.004, -0.008, L - 0.004, bend, g.low); g.at({ z: -d / 2 - 0.0012 }, () => g.plate(spine.outline, w * 0.42, { bevel: 0.0008 }));
       g.at({ y: end.y, z: end.z, rx: -end.a * deg }, () => g.plate([[-d / 2 - 0.003, -0.003], [d / 2 + 0.003, -0.003], [d / 2 + 0.003, 0.002], [-d / 2 - 0.003, 0.002]], w + 0.0036, { bevel: 0.0008 }));
+    });
+  },
+});
+attachment({
+  id: 'taped_mags', label: 'Two magazines taped together', group: 'Magazines', fits: ['mag'], eras: ['wartime', 'coldwar', 'modern'], when: h => h.d < 0.09, params: [slider('rounds', 'Length in rounds', 20, 40, 30, undefined, 1), slider('curve', 'Curve', 0, 1.6, 1, 'x'), choice('way', 'Second one', ['Upside down', 'Same way up']), choice('style', 'Style', ['Ribbed', 'Smooth'], 1)],
+  slots: { body: poly, base: { label: 'Floor plate', mat: mat('polymer', '#1d1f20') }, tape: { label: 'Tape', mat: mat('webbing', '#6d6a5c') }, round: { label: 'Top round', mat: mat('brass') } },
+  build(c) {
+    const { g, p, host } = c, { w, d } = host, box = ATTACHMENTS.box_mag.build, bare = { ...host, lean: 0 }, L = 0.022 + p.rounds * (d > 0.05 ? 0.0038 : 0.0046), bend = (host.curve ?? 0.4) * p.curve * L / 0.14 * 0.5, half = bent(d, 0.022, L / 2, bend / 2, true).end, X = w + 0.0042, flip = p.way === 0;
+    box(c); // the one in the gun
+    g.at({ rx: host.lean ?? 0 }, () => {
+      // the other one: turned about the middle of the first, or simply hung beside it, low enough to clear the well
+      const other = () => { box({ ...c, host: bare }); g.use('round').at({ y: 0.0225 }, () => g.rod(-d * 0.42, d * 0.36, w * 0.2, w * 0.2)); };
+      if (flip) g.at({ x: X, y: half.y, z: half.z }, () => g.at({ y: -0.012, rx: 180 }, () => g.at({ y: -half.y, z: -half.z }, other))); else g.at({ x: X, y: -0.03 }, other);
+      for (const f of flip ? [0.42, 0.66] : [0.45, 0.75]) { const e = bent(d, 0.022, L * f, bend * f, true).end; g.at({ x: X / 2, y: e.y, z: e.z, rx: -e.a * deg }, () => { g.use('tape', { pattern: 'weave', size: 0.0022, grain: 'y' }).box(0, 0, 0, w + X + 0.0062, 0.021, d + 0.0052, 0.002); g.box(0.004, 0.006, 0, w + X + 0.0068, 0.012, d + 0.006, 0.0018); }); }
     });
   },
 });

@@ -34,7 +34,7 @@ export const safeName = (s: string) => s.normalize('NFKD').replace(/[^\w-]+/g, '
 export function weaponInfo(m: Model, b: Baked) {
   const w = m.nodes, find = (id: string) => w.filter(n => n.kind === 'anchor' && (n.name === id || n.name.endsWith('_' + id))), len = extent(m, b);
   const second = find('hand_l_grip').pop(), muzzle = find('muzzle_point').pop(), P = (n?: (typeof w)[number]) => (n ? [n.world.elements[12], n.world.elements[13], n.world.elements[14]].map(x => +x.toFixed(4)) : undefined);
-  return { type: m.recipe.type, style: m.recipe.style, seed: m.recipe.seed, hold: holdOf(m), socket: m.def.socket, secondHand: P(second), muzzle: P(muzzle), carry: Object.fromEntries(m.def.carry.map(s => [s, carryPose(s, m.def.hold, len)])), ...weaponFacts(m) };
+  return { type: m.recipe.type, style: m.recipe.style, seed: m.recipe.seed, hold: holdOf(m), socket: m.def.socket, secondHand: P(second), muzzle: P(muzzle), ...(find('second_muzzle').length ? { secondMuzzle: P(find('second_muzzle').pop()) } : {}), carry: Object.fromEntries(m.def.carry.map(s => [s, carryPose(s, m.def.hold, len)])), ...weaponFacts(m) };
 }
 /** where the origin is: loose ammunition stands on its underside, a magazine hangs from its mouth, everything else sits in the hand */
 export const pivotOf = (type: string): Papers['pivot'] => (type.startsWith('ammo_') ? 'bottom' : type === 'magazine' ? 'mount' : 'grip');

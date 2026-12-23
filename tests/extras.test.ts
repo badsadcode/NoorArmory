@@ -37,6 +37,9 @@ it.each(TUBES)('one can look through the %s with clear glass, and not without', 
   for (const detail of ['low', 'mid', 'high'] as const) expect(blocked(assemble({ ...r, detail }, { glass: true })), detail).toEqual([]);
   if (id !== 'red_dot') expect(blocked(assemble(r)).length).toBeGreaterThan(0);
 });
+it('one can look through a red dot with the magnifier behind it, and past it when it is flipped aside', () => {
+  const r = makeRecipe('rifle_modern', 'grenadier'); for (const state of [0, 1]) { r.attachments['optic/behind'] = { type: 'magnifier', params: { state } }; for (const detail of ['low', 'mid', 'high'] as const) expect(blocked(assemble({ ...r, detail }, { glass: true })), `${state} ${detail}`).toEqual([]); }
+});
 it('every weapon that comes with a tube sight can be looked through', () => {
   const bad: string[] = []; for (const [t, s] of STYLES) { const r = makeRecipe(t, s); if (!TUBES.includes(r.attachments.optic?.type)) continue; const b = blocked(assemble(r, { glass: true })); if (b.length) bad.push(`${t}/${s}: ${b}`); } expect(bad).toEqual([]);
 });
