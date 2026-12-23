@@ -5,9 +5,9 @@ import { attachment, choice, slider } from '../registry';
 import { buttMounts } from '../sleeve';
 
 const poly = { label: 'Body', mat: mat('polymer') }, pad = { label: 'Butt pad', mat: mat('rubber') }, metal = { label: 'Metal parts', mat: mat('anodised', '#26282a') };
-const tube = (g: Builder, L: number, r: number) => { g.use('metal').rod(-L, 0.001, r, r, { bevel: 0.0012 }); g.pipe(-0.0085, -0.002, r + 0.0038, r - 0.002); for (let i = 0; i < 6 && !g.low; i++) g.at({ rz: i * 60 }, () => g.box(r + 0.0032, 0, -0.0052, 0.0026, 0.004, 0.006, 0.0004)); g.box(0, -r - 0.0015, -L / 2 - 0.01, 0.008, 0.006, L - 0.03, 0.001); };
+export const tube = (g: Builder, L: number, r: number) => { g.use('metal').rod(-L, 0.001, r, r, { bevel: 0.0012 }); g.pipe(-0.0085, -0.002, r + 0.0038, r - 0.002); for (let i = 0; i < 6 && !g.low; i++) g.at({ rz: i * 60 }, () => g.box(r + 0.0032, 0, -0.0052, 0.0026, 0.004, 0.006, 0.0004)); g.box(0, -r - 0.0015, -L / 2 - 0.01, 0.008, 0.006, L - 0.03, 0.001); };
 /** rubber plate at the shoulder, z = its front face */
-const buttpad = (g: Builder, z: number, y0: number, y1: number, w = 0.036, thick = 0.012, slot = 'pad') => { g.use(slot, { pattern: 'ribs', size: 0.0052, grain: 'y' }).plate([[z - thick, y0 + 0.004, 0.006], [z + 0.0005, y0, 0.002], [z + 0.0005, y1, 0.002], [z - thick * 0.8, y1 - 0.001, 0.005], [z - thick * 0.62, (y0 + y1) / 2]], w, { bevel: 0.003, round: true }); };
+export const buttpad = (g: Builder, z: number, y0: number, y1: number, w = 0.036, thick = 0.012, slot = 'pad') => { g.use(slot, { pattern: 'ribs', size: 0.0052, grain: 'y' }).plate([[z - thick, y0 + 0.004, 0.006], [z + 0.0005, y0, 0.002], [z + 0.0005, y1, 0.002], [z - thick * 0.8, y1 - 0.001, 0.005], [z - thick * 0.62, (y0 + y1) / 2]], w, { bevel: 0.003, round: true }); };
 
 attachment({
   id: 'stock_collapsible', label: 'Collapsible stock', group: 'Stocks', fits: ['stock'], eras: ['modern', 'coldwar'], params: [slider('extend', 'Pulled out', 0, 0.075, 0.04, 'mm'), choice('shape', 'Shape', ['Open', 'Solid'])], slots: { body: poly, pad, metal },

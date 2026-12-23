@@ -31,11 +31,11 @@ function blocked(m: Model) {
   }
   return [...new Set(hits)];
 }
-const TUBES = ['scope', 'vintage_scope', 'prism_sight', 'red_dot'];
+const TUBES = ['scope', 'vintage_scope', 'prism_sight', 'red_dot', 'scope_lpvo', 'scope_long', 'red_dot_closed'];
 it.each(TUBES)('one can look through the %s with clear glass, and not without', id => {
   const [t, s] = STYLES.find(([t, s]) => { const m = assemble(makeRecipe(t, s)).mounts.find(x => x.path === 'optic'); return m && t.startsWith('rifle') && fits(ATTACHMENTS[id], m, WEAPONS[t], s); })!, r = makeRecipe(t, s); r.attachments.optic = { type: id, slide: 0.5 };
   for (const detail of ['low', 'mid', 'high'] as const) expect(blocked(assemble({ ...r, detail }, { glass: true })), detail).toEqual([]);
-  if (id !== 'red_dot') expect(blocked(assemble(r)).length).toBeGreaterThan(0);
+  if (!id.startsWith('red_dot')) expect(blocked(assemble(r)).length).toBeGreaterThan(0);
 });
 it('one can look through a red dot with the magnifier behind it, and past it when it is flipped aside', () => {
   const r = makeRecipe('rifle_modern', 'grenadier'); for (const state of [0, 1]) { r.attachments['optic/behind'] = { type: 'magnifier', params: { state } }; for (const detail of ['low', 'mid', 'high'] as const) expect(blocked(assemble({ ...r, detail }, { glass: true })), `${state} ${detail}`).toEqual([]); }

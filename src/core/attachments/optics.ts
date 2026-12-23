@@ -5,18 +5,20 @@ import { attachment, choice, slider } from '../registry';
 import { turns } from '../motion';
 import type { MountDef } from '../types';
 
-const body = { label: 'Body', mat: mat('anodised', '#1b1c1e') }, glass = { label: 'Glass', mat: mat('lens') }, dot = { label: 'Reticle', mat: mat('glow', '#ff2a1c') };
+export const body = { label: 'Body', mat: mat('anodised', '#1b1c1e') }, glass = { label: 'Glass', mat: mat('lens') }, dot = { label: 'Reticle', mat: mat('glow', '#ff2a1c') };
 /** clamp that grips the rail from both sides, with a cross bolt */
 export function railClamp(g: Builder, z: number, len: number, top = 0.006, slot = 'body') {
   g.use(slot).prism([[-0.0128, -0.0052, 0.001], [-0.0098, -0.0066], [-0.0098, -0.0032], [-0.0109, -0.0024], [-0.0082, 0.0002], [0.0082, 0.0002], [0.0109, -0.0024], [0.0098, -0.0032], [0.0098, -0.0066], [0.0128, -0.0052, 0.001], [0.0128, 0.002, 0.001], [0.0105, top], [-0.0105, top], [-0.0128, 0.002, 0.001]], z - len / 2, z + len / 2, { bevel: 0.0008 });
   g.right(() => g.at({ x: 0.0125, y: -0.0015, z, ry: 90 }, () => { g.lathe([[0, 0], [0.0046, 0], [0.0046, 0.0032], [0.004, 0.004], [0, 0.004]], { seg: 6 }); }));
 }
 /** knob with a ribbed rim, axis along local +Y */
-const knob = (g: Builder, r: number, h: number, slot = 'body') => { g.use(slot).rod(0, h * 0.2, r * 0.86, r * 0.86, { axis: 'y' }); g.use(slot, { pattern: 'ribs', size: 0.0016, grain: 'y' }).rod(h * 0.2, h * 0.92, r, r, { axis: 'y', bevel: 0.0006 }); g.use(slot).rod(h * 0.92, h, r * 0.8, r * 0.8, { axis: 'y' }); };
+export const knob = (g: Builder, r: number, h: number, slot = 'body') => { g.use(slot).rod(0, h * 0.2, r * 0.86, r * 0.86, { axis: 'y' }); g.use(slot, { pattern: 'ribs', size: 0.0016, grain: 'y' }).rod(h * 0.2, h * 0.92, r, r, { axis: 'y', bevel: 0.0006 }); g.use(slot).rod(h * 0.92, h, r * 0.8, r * 0.8, { axis: 'y' }); };
 /** round hole for a bore to pass through */
 export const circle = (r: number, y = 0, n = 16): P2[] => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, y + Math.sin(i / n * Math.PI * 2) * r]);
 /** room for a magnifier right behind a sight whose rear end is `half` back and whose axis is h high; only when the rail goes on that far */
-const behind = (host: Record<string, number>, half: number, h: number): MountDef[] => (host.back >= half + 0.045 ? [{ id: 'behind', label: 'Behind the sight', kind: 'sight_back', pos: [0, 0, -half - 0.05], host: { h } }] : []);
+export const behind = (host: Record<string, number>, half: number, h: number): MountDef[] => (host.back >= half + 0.045 ? [{ id: 'behind', label: 'Behind the sight', kind: 'sight_back', pos: [0, 0, -half - 0.05], host: { h } }] : []);
+/** the front edge of a tube takes caps and shades: r = outside radius there, open = radius of the glass */
+export const lensFront = (h: number, z: number, r: number, open: number): MountDef => ({ id: 'front', label: 'Front lens', kind: 'lens_front', pos: [0, h, z], host: { r, open } });
 /** lens set back inside a tube */
 export const lens = (g: Builder, z: number, r: number, dir: 1 | -1) => g.use(g.glass ? 'clear' : 'glass').lathe([[0, z - dir * 0.003], [r, z - dir * 0.003], [r, z], [r * 0.6, z + dir * 0.0009], [0, z + dir * 0.0014]]);
 
@@ -34,11 +36,11 @@ attachment({
       g.at({ x: r - 0.002, z: 0.003, rz: -90 }, () => knob(g, 0.0085, 0.013));
       lens(g, L - 0.006, r - 0.0024, 1); lens(g, -L + 0.006, r - 0.0024, -1);
     });
-    anchor('sight_eye', [0, h, -0.09]); anchor('sight_dot', [0, h, L]); behind(host, L, h).forEach(mount);
+    anchor('sight_eye', [0, h, -0.09]); anchor('sight_dot', [0, h, L]); behind(host, L, h).forEach(mount); mount(lensFront(h, L, r + 0.0018, r - 0.0026));
   },
 });
 /** small open sight: base plate at y = 0, window in front */
-function reflexBody(g: Builder) {
+export function reflexBody(g: Builder) {
   g.use('body').plate([[-0.023, 0], [0.022, 0], [0.022, 0.0075, 0.002], [0.008, 0.0085], [-0.014, 0.0105, 0.004], [-0.023, 0.0085, 0.003]], 0.025, { bevel: 0.0014 });
   const W = 0.0135, H = 0.0285; // window frame
   g.at({ rx: -6, z: 0.0135 }, () => { g.prism([[-W, 0.004], [W, 0.004], [W, H - 0.004, 0.005], [W * 0.62, H, 0.004], [-W * 0.62, H, 0.004], [-W, H - 0.004, 0.005]], -0.004, 0.0045, { bevel: 0.0009, holes: [[[-W + 0.0022, 0.0095, 0.002], [W - 0.0022, 0.0095, 0.002], [W - 0.0022, H - 0.0058, 0.0045], [W * 0.56, H - 0.0024, 0.003], [-W * 0.56, H - 0.0024, 0.003], [-W + 0.0022, H - 0.0058, 0.0045]]] });
@@ -73,7 +75,7 @@ attachment({
   },
 });
 /** a rifle scope: straight tube, eyepiece, turrets, objective bell */
-export function scopeBody(g: Builder, h: number, L: number, obj: number, tube: number, o: { turret?: number; vintage?: boolean } = {}) {
+export function scopeBody(g: Builder, h: number, L: number, obj: number, tube: number, o: { turret?: number; vintage?: boolean; /** something else goes where the left knob would be */ wheel?: boolean } = {}) {
   const r = tube / 2, R = obj / 2 + 0.003, e = r * 1.42, z0 = -L * 0.5, z1 = L * 0.5, t = o.turret ?? 1;
   g.at({ y: h }, () => {
     g.use('body', { grain: 'z' }).lathe([[e - 0.004, z0 + 0.006], [e - 0.0035, z0], [e, z0 + 0.001], [e, z0 + L * 0.1], [e * 0.97, z0 + L * 0.105], [e * 0.97, z0 + L * 0.19], [r, z0 + L * 0.24], [r, z1 - L * 0.3], [r * 1.04, z1 - L * 0.29], [R * 0.97, z1 - L * 0.13], [R, z1 - L * 0.11], [R, z1 - 0.001], [R - 0.0008, z1], [R - 0.003, z1], [R - 0.0034, z1 - 0.014],
@@ -83,7 +85,7 @@ export function scopeBody(g: Builder, h: number, L: number, obj: number, tube: n
     const q = tube * 0.58, qd = 0.013 * (0.6 + t * 0.4);
     if (g.glass) g.use('body').prism([[-q, -q, 0.003], [q, -q, 0.003], [q, q, 0.003], [-q, q, 0.003]], zt - qd, zt + qd, { bevel: 0.003, holes: [circle(r - 0.0008)], rim: 0 }); else g.use('body').box(0, 0, zt, q * 2, q * 2, qd * 2, 0.003);
     const tr = 0.0085 * (0.8 + 0.4 * t), th = 0.011 * t + 0.003;
-    g.at({ y: r * 1.1, z: zt }, () => knob(g, tr, th)); g.right(() => g.at({ x: r * 1.1, z: zt, rz: -90 }, () => knob(g, tr, th * 0.9))); if (!o.vintage) g.at({ x: r * 1.1, z: zt, rz: -90 }, () => knob(g, tr * 1.15, th * 0.7));
+    g.at({ y: r * 1.1, z: zt }, () => knob(g, tr, th)); g.right(() => g.at({ x: r * 1.1, z: zt, rz: -90 }, () => knob(g, tr, th * 0.9))); if (!o.vintage && !o.wheel) g.at({ x: r * 1.1, z: zt, rz: -90 }, () => knob(g, tr * 1.15, th * 0.7));
     lens(g, z1 - 0.012, R - 0.0032, 1); lens(g, z0 + 0.0045, e - 0.0034, -1);
   });
 }
@@ -96,13 +98,13 @@ attachment({
     if (p.mount === 1) { g.use('rings').plate([[-L * 0.21, 0.004], [L * 0.17, 0.004], [L * 0.17, 0.0125, 0.002], [L * 0.09, h - 0.017], [-L * 0.13, h - 0.017], [-L * 0.21, 0.0125, 0.002]], 0.018, { bevel: 0.0016, holes: [[[-L * 0.09, 0.009, 0.002], [L * 0.05, 0.009, 0.002], [L * 0.035, h - 0.021, 0.002], [-L * 0.075, h - 0.021, 0.002]]] }); }
     for (const z of zs) { railClamp(g, z, 0.02, p.mount ? 0.007 : 0.009, 'rings'); if (!p.mount) g.use('rings').plate([[z - 0.0085, 0.006], [z + 0.0085, 0.006], [z + 0.0085, h - 0.014], [z - 0.0085, h - 0.014]], 0.017, { bevel: 0.0012 });
       g.at({ y: h }, () => { g.pipe(z - 0.009, z + 0.009, tube / 2 + 0.0034, tube / 2 - 0.0004); g.both(() => { g.box(tube / 2 + 0.0035, 0, z, 0.0075, 0.0095, 0.0175, 0.001); }); }); }
-    anchor('sight_eye', [0, h, -L * 0.5 - 0.085]); anchor('scope_lens', [0, h, L * 0.5 - 0.012]); mount({ id: 'side', label: 'Beside the tube', kind: 'sight_side', pos: [0, h, L * 0.17], host: { r: tube / 2 } });
+    anchor('sight_eye', [0, h, -L * 0.5 - 0.085]); anchor('scope_lens', [0, h, L * 0.5 - 0.012]); mount(lensFront(h, L / 2, p.objective / 2 + 0.003, p.objective / 2)); mount({ id: 'side', label: 'Beside the tube', kind: 'sight_side', pos: [0, h, L * 0.17], host: { r: tube / 2 } });
   },
 });
 attachment({
   id: 'prism_sight', label: 'Compact prism scope', group: 'Optics', fits: ['rail'], facing: 'up', eras: ['modern', 'coldwar'], length: () => 0.09,
   params: [slider('size', 'Size', 0.85, 1.2, 1, 'x')], slots: { body, glass, dot },
-  build({ g, p, anchor }) {
+  build({ g, p, mount, anchor }) {
     const s = p.size; railClamp(g, 0, 0.05, 0.006);
     g.at({ s }, () => {
       const side: P2[] = [[-0.043, 0.012, 0.004], [-0.026, 0.004], [0.026, 0.004], [0.034, 0.012, 0.004], [0.052, 0.018, 0.003], [0.052, 0.05, 0.004], [0.022, 0.051, 0.006], [0.012, 0.056, 0.005], [-0.026, 0.056, 0.006], [-0.043, 0.048, 0.005]];
@@ -116,7 +118,7 @@ attachment({
       g.at({ y: 0.0545, z: -0.006 }, () => knob(g, 0.0075, 0.008)); g.right(() => g.at({ x: 0.0145, y: 0.036, z: -0.006, rz: -90 }, () => knob(g, 0.0075, 0.008)));
       g.use('dot').box(0, 0.0512, 0.034, 0.0032, 0.0022, 0.034, 0.0006);
     });
-    anchor('sight_eye', [0, 0.034 * s, -0.11]); anchor('scope_lens', [0, 0.034 * s, 0.064 * s]);
+    anchor('sight_eye', [0, 0.034 * s, -0.11]); anchor('scope_lens', [0, 0.034 * s, 0.064 * s]); mount(lensFront(0.034 * s, 0.072 * s, 0.0195 * s, 0.0163 * s)); mount({ id: 'top', label: 'On top', kind: 'sight_top', pos: [0, 0.0532 * s, 0.031 * s] });
   },
 });
 attachment({

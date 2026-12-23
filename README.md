@@ -28,7 +28,7 @@ npm start
 
 ## What is in it
 
-67 weapon types in 273 styles, and 89 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
+67 weapon types in 277 styles, and 122 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
 invented ones: modern sci-fi, classic sci-fi, steampunk and built from scrap. There are also grenades, a bottle with a
 rag, tools that end up as weapons, and a round, an empty case and a box for every calibre, plus loose magazines. A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
 (`.armory`) are that recipe as JSON.
@@ -36,7 +36,8 @@ rag, tools that end up as weapons, and a round, an empty case and a box for ever
 Besides the usual sights, grips and muzzle parts there are second guns under the barrel, a magnifier that sits behind
 another sight, and what owners add themselves: wraps, tape, barbed wire, charms, tallies, cheek rests and spare rounds.
 A place only shows up where there is room for it: the magnifier needs free rail behind the sight, a second gun needs a
-long enough rail. Things that go round a stock or a haft follow its real shape (`src/core/sleeve.ts`).
+long enough rail. Attachments take attachments too: scopes carry caps, sunshades, a honeycomb filter and a small sight on
+top, and magazines take a boot or a pull loop. Things that go round a stock or a haft follow its real shape (`src/core/sleeve.ts`).
 
 ## Into AvatarLab
 

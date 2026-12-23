@@ -9,7 +9,8 @@ import { makeClips } from '../src/export/clips';
 import { looseParts } from '../tools/floating';
 import { openEdges, STYLES } from './kit';
 
-const PACK = ['launcher_under', 'shotgun_under', 'magnifier', 'thermal_scope', 'night_scope', 'side_sight', 'taped_mags', 'rail_cover', 'cheek_rest', 'butt_rounds', 'butt_shells', 'shell_saddle', 'tally_marks', 'charm', 'cloth_wrap', 'tape_wrap', 'barbed_wire'];
+const PACK = ['launcher_under', 'shotgun_under', 'magnifier', 'thermal_scope', 'night_scope', 'side_sight', 'taped_mags', 'rail_cover', 'cheek_rest', 'butt_rounds', 'butt_shells', 'shell_saddle', 'tally_marks', 'charm', 'cloth_wrap', 'tape_wrap', 'barbed_wire',
+  'suppressor_hex', 'suppressor_vented', 'suppressor_compact', 'brake_chevron', 'compensator', 'compensator_slide', 'blast_can', 'flash_cone', 'breacher', 'suppressor_shotgun', 'choke_ported', 'scope_lpvo', 'scope_long', 'red_dot_closed', 'top_sight', 'rangefinder', 'lens_cap', 'sunshade', 'lens_mesh', 'grip_skeleton', 'grip_hook', 'grip_pod', 'light_compact', 'laser_slim', 'pistol_laser', 'pressure_pad', 'stock_skeleton', 'stock_pdw', 'stock_brace', 'stock_cap', 'mag_casket', 'mag_twin_drum', 'mag_pull'];
 /** one recipe for every kind of weapon and mount it fits */
 const homes = (id: string) => { const seen = new Set<string>(), out: { r: Recipe; path: string }[] = []; for (const [t, s] of STYLES) for (const m of assemble(makeRecipe(t, s)).mounts) { const key = t + m.path; if (seen.has(key) || !fits(ATTACHMENTS[id], m, WEAPONS[t], s)) continue; seen.add(key); const r = makeRecipe(t, s); for (const k of Object.keys(r.attachments)) if (k.startsWith(m.path + '/')) delete r.attachments[k]; r.attachments[m.path] = { type: id, slide: 0.5 }; out.push({ r, path: m.path }); } return out; };
 
@@ -39,3 +40,9 @@ it('a magnifier needs rail behind the sight, a second gun needs rail under the b
   for (const [t, s] of STYLES) for (const m of assemble(makeRecipe(t, s)).mounts) if (optionsFor(m, WEAPONS[t], s).some(a => a.gun)) expect(m.range![1] - m.range![0]).toBeGreaterThanOrEqual(0.17);
   expect(attachmentParams(ATTACHMENTS.magnifier, { type: 'magnifier' }).state).toBe(0);
 });
+it('a shade takes a cap, but not another shade', () => {
+  const r = makeRecipe('rifle_modern', 'recon'); expect(assemble(r).mounts.map(m => m.path)).toEqual(expect.arrayContaining(['optic/front', 'optic/side', 'mag/foot']));
+  r.attachments['optic/front'] = { type: 'sunshade' }; r.attachments['optic/front/front'] = { type: 'lens_cap' }; const m = assemble(r); expect(m.dropped).toEqual([]); expect(optionsFor(m.mounts.find(x => x.path === 'optic/front/front')!, WEAPONS.rifle_modern, 'recon').map(a => a.id)).not.toContain('sunshade');
+});
+it('silencers and brakes move the muzzle forward', () => { const z = (type?: string) => { const r = makeRecipe('rifle_modern', 'carbine'); delete r.attachments.muzzle; if (type) r.attachments.muzzle = { type }; return assemble(r).nodes.filter(n => n.name === 'muzzle_point' || n.name.endsWith('_muzzle_point')).pop()!.world.elements[14]; }, bare = z(); for (const id of PACK) if (ATTACHMENTS[id].fits.includes('muzzle') && ATTACHMENTS[id].eras?.includes('modern') && !ATTACHMENTS[id].when) expect(z(id), id).toBeGreaterThan(bare + 0.02); });
+it('big magazines hold more', () => { const n = (type: string) => { const r = makeRecipe('rifle_modern', 'carbine'); r.attachments.mag = { type }; return weaponFacts(assemble(r)).rounds; }; expect(n('mag_casket')).toBe(60); expect(n('mag_twin_drum')).toBe(100); });

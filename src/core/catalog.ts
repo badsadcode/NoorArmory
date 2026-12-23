@@ -24,5 +24,8 @@ import './attachments/feed';
 import './attachments/stocks';
 import './attachments/fittings';
 import './attachments/dressing';
+import './attachments/muzzles';
+import './attachments/scopes';
+import './attachments/furniture';
 import './attachments/second-guns';
 export { ATTACHMENTS, WEAPONS } from './registry';

@@ -41,7 +41,7 @@ export function randomRecipe(seed: number, type?: string, style?: string): Recip
   return prune(r);
 }
 const MUST = new Set(['mag', 'mag_pistol', 'stock', 'pommel', 'nock']);
-const EXTRA = new Set(['butt', 'wrap', 'mark', 'panel', 'charm', 'sight_back', 'sight_side']); // one or two of these make a weapon somebody's own, six make it a Christmas tree
+const EXTRA = new Set(['butt', 'wrap', 'mark', 'panel', 'charm', 'sight_back', 'sight_side', 'sight_top', 'lens_front', 'mag_foot']); // one or two of these make a weapon somebody's own, six make it a Christmas tree
 
 /** throws out attachments that do not fit any more, for example after switching style */
 export function prune(r: Recipe): Recipe {

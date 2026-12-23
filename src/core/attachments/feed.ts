@@ -2,8 +2,11 @@
 import { mat } from '../materials';
 import type { Builder, P2 } from '../mesh';
 import { ATTACHMENTS, attachment, choice, slider } from '../registry';
+import type { MountDef } from '../types';
 
 const poly = { label: 'Body', mat: mat('polymer', '#26282a') }, steel = { label: 'Body', mat: mat('parkerized', '#2c2e2d') };
+/** where a boot or a pull loop goes: under the floor plate, whose corner is `end` */
+const foot = (host: Record<string, number>, end: { y: number; z: number; a: number }): MountDef => { const a = (host.lean ?? 0) / deg, y = end.y - Math.cos(end.a) * 0.009, z = end.z + Math.sin(end.a) * 0.009; return { id: 'foot', label: 'Bottom of the magazine', kind: 'mag_foot', pos: [0, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)], rot: [(host.lean ?? 0) - end.a * deg, 0, 0], host: { w: host.w, d: host.d } }; };
 /** outline of a bent box: starts level, bends forwards by `bend` radians over its length */
 function bent(d: number, top: number, L: number, bend: number, low: boolean, grow = 0) {
   const n = bend ? (low ? 4 : 10) : 1, front: P2[] = [], back: P2[] = []; let y = 0, z = 0;
@@ -17,8 +20,9 @@ function bent(d: number, top: number, L: number, bend: number, low: boolean, gro
 const deg = 180 / Math.PI;
 attachment({
   id: 'box_mag', label: 'Box magazine', group: 'Magazines', fits: ['mag'], params: [slider('rounds', 'Length in rounds', 5, 45, 30, undefined, 1), slider('curve', 'Curve', 0, 1.6, 1, 'x'), choice('style', 'Style', ['Ribbed', 'Smooth', 'Windowed'])], slots: { body: poly, base: { label: 'Floor plate', mat: mat('polymer', '#1d1f20') }, window: { label: 'Window', mat: mat('lens', '#5c5140') } },
-  build({ g, p, host }) {
+  build({ g, p, host, mount }) {
     const { w, d } = host, L = 0.022 + p.rounds * (d > 0.05 ? 0.0038 : 0.0046), bend = (host.curve ?? 0.4) * p.curve * L / 0.14 * 0.5;
+    mount(foot(host, bent(d, 0.022, L, bend, g.low).end));
     g.at({ rx: host.lean ?? 0 }, () => {
       const { outline, end } = bent(d, 0.022, L, bend, g.low); g.use('body').plate(outline, w, { bevel: 0.0022 });
       if (p.style !== 1) { // raised panels with ribs between them
@@ -46,10 +50,10 @@ attachment({
   slots: { body: poly, base: { label: 'Floor plate', mat: mat('polymer', '#1d1f20') }, tape: { label: 'Tape', mat: mat('webbing', '#6d6a5c') }, round: { label: 'Top round', mat: mat('brass') } },
   build(c) {
     const { g, p, host } = c, { w, d } = host, box = ATTACHMENTS.box_mag.build, bare = { ...host, lean: 0 }, L = 0.022 + p.rounds * (d > 0.05 ? 0.0038 : 0.0046), bend = (host.curve ?? 0.4) * p.curve * L / 0.14 * 0.5, half = bent(d, 0.022, L / 2, bend / 2, true).end, X = w + 0.0042, flip = p.way === 0;
-    box(c); // the one in the gun
+    box({ ...c, mount: () => {} }); // the one in the gun
     g.at({ rx: host.lean ?? 0 }, () => {
       // the other one: turned about the middle of the first, or simply hung beside it, low enough to clear the well
-      const other = () => { box({ ...c, host: bare }); g.use('round').at({ y: 0.0225 }, () => g.rod(-d * 0.42, d * 0.36, w * 0.2, w * 0.2)); };
+      const other = () => { box({ ...c, host: bare, mount: () => {} }); g.use('round').at({ y: 0.0225 }, () => g.rod(-d * 0.42, d * 0.36, w * 0.2, w * 0.2)); };
       if (flip) g.at({ x: X, y: half.y, z: half.z }, () => g.at({ y: -0.012, rx: 180 }, () => g.at({ y: -half.y, z: -half.z }, other))); else g.at({ x: X, y: -0.03 }, other);
       for (const f of flip ? [0.42, 0.66] : [0.45, 0.75]) { const e = bent(d, 0.022, L * f, bend * f, true).end; g.at({ x: X / 2, y: e.y, z: e.z, rx: -e.a * deg }, () => { g.use('tape', { pattern: 'weave', size: 0.0022, grain: 'y' }).box(0, 0, 0, w + X + 0.0062, 0.021, d + 0.0052, 0.002); g.box(0.004, 0.006, 0, w + X + 0.0068, 0.012, d + 0.006, 0.0018); }); }
     });

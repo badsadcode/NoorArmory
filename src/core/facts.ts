@@ -51,6 +51,8 @@ const GUNS: Record<string, (p: P, style: string) => Gun> = {
 /** rounds in a magazine attachment. `base` is what the weapon's own flush pistol magazine holds. */
 export function magazineRounds(type: string, p: P, calibre: string, base = 15): number | undefined {
   const fat = CALIBRES[calibre].base * 2;
+  if (type === 'mag_casket') return Math.max(2, Math.round(p.rounds * Math.min(1, 0.0125 / fat) ** 2));
+  if (type === 'mag_twin_drum') return Math.max(10, Math.round(100 * (p.radius / 0.038) ** 2 * Math.min(1, 0.0125 / fat) ** 3));
   if (type === 'taped_mags') return 2 * magazineRounds('box_mag', p, calibre)!;
   if (type === 'box_mag' || type === 'steel_mag') return Math.max(1, Math.round(p.rounds * (calibre === 'shotgun' ? 0.31 : calibre === 'rifle_heavy' ? 0.5 : 1))); // the slider counts slim rounds
   if (type === 'pistol_mag') return base + Math.floor(p.extend / (base > 10 ? 0.0055 : 0.0115));

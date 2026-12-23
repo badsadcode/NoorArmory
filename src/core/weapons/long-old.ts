@@ -63,6 +63,7 @@ weapon({
     wartime_sniper: { label: 'World War sniper rifle', era: 'wartime', params: { barrel: 0.66, fore: 0.86, grip: 0.5, magazine: 1, sights: 1, bolt: 0, handguard: 1 }, mats: { stock: mat('beech', '#70442a') }, fixed: ['handguard', 'magazine', 'bolt'], loadout: { scope: 'vintage_scope', sling: { type: 'sling', mats: { strap: mat('leather') } } } },
     veteran: { label: "Veteran's rifle", era: 'wartime', params: { barrel: 0.64, fore: 0.86, grip: 0.45, comb: 0, magazine: 1, sights: 2, bolt: 1, handguard: 1 }, mats: { stock: mat('beech', '#6b4427') }, fixed: ['handguard', 'magazine', 'sights'], loadout: { wrap: 'cloth_wrap', butt: 'cheek_rest', mark: { type: 'tally_marks', params: { count: 13 } }, charm: { type: 'charm', params: { shape: 0 } } } },
     hunting: { label: 'Hunting rifle', era: 'modern', params: { barrel: 0.56, fore: 0.48, comb: 0.01 }, loadout: { optic: 'scope_base', 'optic/rail': { type: 'scope', params: { objective: 0.04 } } } },
+    longrange: { label: 'Long-range rifle', era: 'modern', params: { barrel: 0.66, heavy: 1.5, fore: 0.5, grip: 1, comb: 0.018, magazine: 2 }, mats: { stock: mat('polymer', '#5a5846'), metal: mat('parkerized', '#282a29'), barrel: mat('parkerized', '#282a29') }, fixed: ['magazine'], loadout: { optic: 'scope_base', 'optic/rail': 'scope_long', 'optic/rail/top': 'top_sight', 'optic/rail/front': 'sunshade', muzzle: 'brake_chevron', mag: { type: 'box_mag', params: { rounds: 10, curve: 0, style: 1 } }, under: 'bipod' } },
     precision: { label: 'Synthetic marksman rifle', era: 'modern', params: { barrel: 0.62, heavy: 1.5, fore: 0.5, grip: 1, comb: 0.018, magazine: 2 }, mats: { stock: mat('camo'), metal: mat('parkerized', '#282a29'), barrel: mat('parkerized', '#282a29') }, fixed: ['magazine'], loadout: { optic: 'scope_base', 'optic/rail': { type: 'scope', params: { length: 0.34, objective: 0.056, turret: 1.5 } }, muzzle: 'muzzle_brake', mag: { type: 'box_mag', params: { rounds: 10, curve: 0, style: 1 } }, under: 'bipod' } },
   },
   build(c) {
@@ -128,7 +129,7 @@ weapon({
     if (p.hammers && !over) for (const s of [-1, 1]) part(s < 0 ? 'hammer_right' : 'hammer_left', [s * 0.0185, 0.063, 0.006], b => b.use('metal').at({ rx: -20 }, () => b.plate([[-0.005, -0.012], [0.005, -0.012], [0.004, 0.012, 0.004], [0.0125, 0.021, 0.002], [0.009, 0.0255, 0.002], [-0.002, 0.024, 0.003], [-0.0125, 0.0335, 0.002], [-0.012, 0.0275, 0.002], [-0.0055, 0.014, 0.005]], 0.007, { bevel: 0.0012 })));
     if (!p.stockCut && p.barrel > 0.4) { loop(c, y - (over ? 0.022 : 0.009), z0 + p.barrel * 0.55, 0.012, 'metal'); loop(c, -0.066, -0.25); mount(slingAt(y - 0.022, z0 + p.barrel * 0.55, -0.25, -0.08)); }
     wrapMounts(z0 + Math.min(0.23, p.barrel * 0.8) + 0.03, z1 - 0.05, () => (over ? { w: 0.0255, h: 0.049, o: y + 0.001, e: 2.6 } : { w: 0.0465, h: 0.0275, o: y + 0.0008, e: 2.8 }), { label: 'Around the barrels' }).forEach(mount);
-    if (over) mount({ id: 'choke', label: 'Upper choke', kind: 'choke', pos: [0, y + d, z1], host: { r: r * 0.92, bore: 0.0092 } });
+    if (over) mount({ id: 'choke', label: 'Upper choke', kind: 'choke', pos: [0, y + d, z1], host: { r: r * 0.92, bore: 0.0092, twin: 1 } });
     anchor('muzzle_point', [0, y, z1]); anchor('hand_l_grip', [0, y - 0.026, Math.min(0.34, z0 + p.barrel * 0.5)]); anchor('sight_eye', [0, y + 0.02, -0.12]);
   },
 });
