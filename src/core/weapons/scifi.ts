@@ -2,6 +2,7 @@
 import { boltHandle, gripSet, panel, port, rail, RAIL_H, SIDE_ROT, sideMounts, vents } from '../gunkit';
 import { mat } from '../materials';
 import { type Builder, type P2, spline, v3 } from '../mesh';
+import { boltAction } from '../motion';
 import { choice, slider, weapon } from '../registry';
 
 const LONG = { family: 'Long guns', hold: 'gun', socket: 'hand_r_socket' } as const, SIDE = { family: 'Handguns', hold: 'pistol', socket: 'hand_r_socket' } as const;
@@ -91,7 +92,7 @@ weapon({
     strip(g, w * 0.497, y - 0.006, 0.0, 0.11, 0.0036); g.use('metal').at({ y: y + 0.004 }, () => { g.both(() => g.box(w * 0.45, 0.012, 0.055, 0.005, 0.005, 0.09, 0.001)); }); g.use('glow').both(() => g.box(w * 0.43, y - 0.002, z1 + 0.03, 0.0032, 0.006, 0.03, 0.0004));
     // butt stock
     g.use('body').plate([[-0.32, -0.044, 0.006], [-0.29, -0.046, 0.01], [-0.12, 0.028, 0.02], [-0.058, 0.044], [-0.058, y + 0.006], [-0.12, y + 0.002, 0.02], [-0.3, y - 0.012, 0.01], [-0.32, y - 0.02, 0.006]], w * 0.82, { bevel: 0.007, round: true, holes: p.stockShape ? [] : [[[-0.292, -0.016, 0.008], [-0.15, 0.036, 0.008], [-0.15, 0.046, 0.004], [-0.292, 0.036, 0.008]]] }); g.use('grip', { pattern: 'ribs', size: 0.006, grain: 'y' }).plate([[-0.332, -0.044, 0.004], [-0.318, -0.045], [-0.318, y - 0.021], [-0.332, y - 0.024, 0.004]], w * 0.8, { bevel: 0.003 });
-    gripSet(g, part, { y: 0.033, angle: 20, fingers: true, front: 0.08 }); part('bolt', [0, y + 0.004, 0.02], b => { b.use('bolt').rod(-0.014, 0.014, 0.0088); b.at({ x: -w * 0.32 }, () => boltHandle(b, { len: 0.042, bent: true })); });
+    gripSet(g, part, { y: 0.033, angle: 20, fingers: true, front: 0.08 }); part('bolt', [0, y + 0.004, 0.02], b => { b.use('bolt').rod(-0.014, 0.014, 0.0088); b.at({ x: -w * 0.32 }, () => boltHandle(b, { len: 0.042, bent: true })); }, boltAction(0.03, 0.7));
     const t = top + RAIL_H + 0.0005; g.use('metal').box(0, top - 0.003, 0.05, 0.016, 0.011, 0.14, 0.001); rail(g, -0.02, 0.12, t, 'metal'); mount({ id: 'optic', label: 'Top rail', kind: 'rail', pos: [0, t, 0], range: [-0.018, 0.118] }); mount({ id: 'cell', label: 'Power cell', kind: 'cell', pos: [0, 0.0315, 0.108], host: { w: 0.0235, d: 0.04 } });
     g.use('metal').box(0, y - 0.025, z1 + 0.055, 0.02, 0.012, 0.07, 0.0015); mount({ id: 'under', label: 'Fore-end', kind: 'slot', pos: [0, y - 0.0308, 0], rot: SIDE_ROT.under, range: [z1 + 0.024, z1 + 0.088] }); mount({ id: 'emitter', label: 'Emitter', kind: 'emitter', pos: [0, y, m], host: { r: 0.0098 * k } }); g.use('metal').box(0, -0.036, -0.265, 0.009, 0.018, 0.016, 0.0015); mount({ id: 'sling', label: 'Sling loops', kind: 'sling', pos: [0, y - 0.03, z1 + 0.05], host: { dx: 0, dy: -0.086, dz: -0.265 - z1 - 0.05 } });
     anchor('muzzle_point', [0, y, m]); anchor('hand_l_grip', [0, y - 0.032, z1 + 0.05]); anchor('sight_eye', [0, t + 0.035, -0.13]);

@@ -12,7 +12,7 @@ import { DEFAULT_EXPORT, exportFiles } from '../src/export/exporter';
 import { hash, STYLES } from './kit';
 
 /** longest side in metres that is believable for the family */
-const SIZE: Record<Family, [number, number]> = { Handguns: [0.14, 0.45], 'Long guns': [0.38, 1.95], Knives: [0.17, 0.5], Swords: [0.6, 1.75], 'Axes & blunt': [0.3, 1.5], Polearms: [1.5, 3.2], Bows: [0.8, 2.0], Crossbows: [0.5, 1.1], Staves: [1.2, 2.2] };
+const SIZE: Record<Family, [number, number]> = { Handguns: [0.14, 0.45], 'Long guns': [0.38, 1.95], Knives: [0.17, 0.5], Swords: [0.6, 1.75], 'Axes & blunt': [0.3, 1.5], Polearms: [1.5, 3.2], Bows: [0.8, 2.0], Crossbows: [0.5, 1.1], Staves: [1.2, 2.2], Throwables: [0.08, 0.4], Ammunition: [0.015, 0.42] };
 const glb = (b: Uint8Array) => { const v = new DataView(b.buffer, b.byteOffset), n = v.getUint32(12, true); return { json: JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), bin: b.subarray(20 + n + 8) }; };
 const check = async (b: Uint8Array, what: string) => { const r = await validator.validateBytes(b, { maxIssues: 20 }); expect(r.issues.numErrors, what + ' ' + JSON.stringify(r.issues.messages.slice(0, 3))).toBe(0); };
 
@@ -33,9 +33,9 @@ export function exportChecks(mine: (i: number) => boolean) {
       const lo = [9, 9, 9], hi = [-9, -9, -9]; let badN = 0; for (let i = 0; i < P.length; i += 3) { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); } if (Math.abs(Math.hypot(N[i], N[i + 1], N[i + 2]) - 1) > 1e-3) badN++; }
       expect(badN).toBe(0); expect(T.every(x => x >= 0 && x <= 1)).toBe(true); expect(json.accessors[json.meshes[0].primitives[0].indices].count / 3).toBeLessThan(150000); // AvatarLab's limit
       const d = WEAPONS[type], size = hi.map((h, i) => h - lo[i]), long = Math.max(...size), [a, b] = SIZE[d.family]; expect(long).toBeGreaterThan(a); expect(long).toBeLessThan(b);
-      const near = (q: number[]) => surfaceDistance(json, bin, P, new Vector3(...q)); expect(near([0, 0, 0]), 'something to hold at the origin').toBeLessThan(0.03);
+      const near = (q: number[]) => surfaceDistance(json, bin, P, new Vector3(...q)); expect(near([0, 0, 0]), 'something to hold at the origin').toBeLessThan(d.family === 'Throwables' ? 0.045 : 0.03);
       const info = json.nodes[json.scenes[0].nodes[0]].extras.armory; expect(info.socket).toBe(d.hold === 'bow' ? 'hand_l_socket' : 'hand_r_socket');
-      if (d.hold === 'gun' || d.hold === 'pistol') { expect(info.muzzle[2]).toBeGreaterThan(0.05); expect(Math.abs(info.muzzle[0])).toBeLessThan(0.02); expect(hi[2]).toBeGreaterThanOrEqual(info.muzzle[2] - 0.02); expect(info.muzzle[1]).toBeGreaterThan(0.03); } else if (d.hold === 'bow') { expect(size[1]).toBeGreaterThan(0.7); } else { expect(size[1]).toBe(long); if (d.family !== 'Staves') expect(hi[1]).toBeGreaterThan(-lo[1]); } // a staff is held at hand height above the ground
+      if (d.hold === 'gun' || d.hold === 'pistol') { expect(info.muzzle[2]).toBeGreaterThan(0.05); expect(Math.abs(info.muzzle[0])).toBeLessThan(0.02); expect(hi[2]).toBeGreaterThanOrEqual(info.muzzle[2] - 0.02); expect(info.muzzle[1]).toBeGreaterThan(0.03); } else if (d.hold === 'bow') { expect(size[1]).toBeGreaterThan(0.7); } else if (d.family !== 'Throwables' && d.family !== 'Ammunition') { expect(size[1]).toBe(long); if (d.family !== 'Staves') expect(hi[1]).toBeGreaterThan(-lo[1]); } // a staff is held at hand height above the ground
       if (info.hold === 'gun') { expect(near(info.secondHand), 'something under the left hand').toBeLessThan(0.04); }
     });
     it('bakes the same picture twice', () => { const f = () => { const b = bake(bakeInput(assemble(makeRecipe(type, style, 3))), 256); return hash(b.color, b.orm, b.normal, ...b.parts.flatMap(p => [p.position, p.normal, p.uv, p.index])); }; expect(f()).toBe(f()); });

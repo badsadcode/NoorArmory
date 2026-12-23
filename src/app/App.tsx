@@ -4,7 +4,8 @@ import { attachmentMats, attachmentParams, optionsFor, styleOf, weaponMats, weap
 import { ATTACHMENTS, WEAPONS } from '../core/catalog';
 import { carryPose } from '../core/carry';
 import { ERAS, type AttachmentInst, type Era, type Family, type MatInst, type Recipe } from '../core/types';
-import { DEFAULT_EXPORT, exportFiles, holdOf, type ExportOptions } from '../export/exporter';
+import { DEFAULT_EXPORT, exportFiles, holdOf, pivotOf, type ExportOptions } from '../export/exporter';
+import { worn } from '../core/recipe';
 import { LOOKS } from '../view/stage';
 import { bakeForExport } from './baker';
 import { isDesktop, platform } from './platform';
@@ -12,7 +13,7 @@ import { addMine, choose, edit, fresh, get, open, redo, removeMine, replace, sav
 import { MaterialRow, Modal, ParamList, Section, Slider, thumb, Toggle } from './ui';
 import { view, Viewport } from './Viewport';
 
-const FAMILIES: Family[] = ['Handguns', 'Long guns', 'Knives', 'Swords', 'Axes & blunt', 'Polearms', 'Bows', 'Crossbows', 'Staves'];
+const FAMILIES: Family[] = ['Handguns', 'Long guns', 'Knives', 'Swords', 'Axes & blunt', 'Polearms', 'Bows', 'Crossbows', 'Staves', 'Throwables', 'Ammunition'];
 const CARDS = Object.values(WEAPONS).flatMap(d => Object.entries(d.styles).map(([style, s]) => ({ type: d.id, style, label: s.label, era: s.era, family: d.family, find: `${s.label} ${d.label} ${d.family} ${d.tags} ${ERAS[s.era]}`.toLowerCase() })));
 
 function Library() {
@@ -57,7 +58,8 @@ function Fit() {
 function Look() {
   const { recipe: r } = useStore(), d = WEAPONS[r.type], mats = weaponMats(d, r);
   return <><Section title="Materials">{Object.entries(d.slots).map(([k, s]) => <MaterialRow key={k} label={s.label} value={mats[k]} changed={!!r.mats[k]} onChange={(m, drag) => edit(x => withMat(x.mats, k, m), drag ? 'mat-' + k : '')} />)}</Section>
-    <Section title="Use and age"><Slider def={{ label: 'Wear', min: 0, max: 1 }} value={r.wear} base={0.35} onChange={v => edit(x => { x.wear = v ?? 0.35; }, 'wear')} /><Slider def={{ label: 'Dirt', min: 0, max: 1 }} value={r.dirt} base={0.2} onChange={v => edit(x => { x.dirt = v ?? 0.2; }, 'dirt')} /><p className="hint">Attachments have their own materials, on the Attachments tab.</p></Section></>;
+    <Section title="Use and age"><Slider def={{ label: 'Worn', min: 0, max: 1 }} value={r.wear} base={0.35} onChange={v => edit(x => { Object.assign(x, worn(v ?? 0.35)); }, 'worn')} /><p className="hint">Sets the three below together. It stays when you pick another weapon, so a whole set can look equally old.</p>
+      <Slider def={{ label: 'Wear', min: 0, max: 1 }} value={r.wear} base={0.35} onChange={v => edit(x => { x.wear = v ?? 0.35; }, 'wear')} /><Slider def={{ label: 'Dirt', min: 0, max: 1 }} value={r.dirt} base={0.2} onChange={v => edit(x => { x.dirt = v ?? 0.2; }, 'dirt')} /><Slider def={{ label: 'Rust', min: 0, max: 1 }} value={r.rust ?? 0} base={0} onChange={v => edit(x => { if (v) x.rust = v; else delete x.rust; }, 'rust')} /><p className="hint">Attachments have their own materials, on the Attachments tab.</p></Section></>;
 }
 const SOCKET: Record<string, string> = { hand_r_socket: 'right hand', hand_l_socket: 'left hand', back_socket: 'back', back_l_socket: 'back, other shoulder', hip_l_socket: 'left hip', hip_r_socket: 'right hip' };
 function Export() {
@@ -69,10 +71,13 @@ function Export() {
     <label className="fld"><span>Texture</span><select value={o.texture} onChange={e => put({ texture: +e.target.value as ExportOptions['texture'] })}>{[512, 1024, 2048, 4096].map(t => <option key={t} value={t}>{t} × {t}</option>)}</select></label>
     <Toggle label="Complete weapon" hint="One GLB with everything on it. This is the one for AvatarLab." value={o.complete} onChange={v => put({ complete: v })} />
     <Toggle label="Separate attachments" hint={any ? 'The bare weapon plus one GLB per attachment, with the mounts as named nodes.' : 'Nothing is attached, so this only adds the bare weapon.'} value={o.kit} onChange={v => put({ kit: v })} />
-    <Toggle label="Keep moving parts apart" hint="Slide, bolt, trigger, magazine and so on as their own nodes, for animation. Leave off for AvatarLab." value={o.parts} onChange={v => put({ parts: v })} />
-    <Toggle label="Clear glass" hint="Adds see-through panes as a second material. Leave off for AvatarLab." value={o.glass} onChange={v => put({ glass: v })} /></div>
-    <div className="av"><h3>In AvatarLab</h3><p>Import it as rigid gear on the <b>{SOCKET[model.def.socket]}</b> ({model.def.socket}) and keep its own origin. Hold: <b>{holdOf(model)}</b>.</p><p>To carry it instead, pick the socket and type in:</p><table><thead><tr><th /><th>Offset (m)</th><th>Rotation (°)</th></tr></thead><tbody>{poses.map(([s, p]) => <tr key={s}><td>{SOCKET[s]}</td><td>{p.offset.map(n => +n.toFixed(3)).join(', ')}</td><td>{p.rot.map(n => Math.round(n)).join(', ')}</td></tr>)}</tbody></table>
-      {info && <p className="hint">{info.tris.toLocaleString('en-GB')} triangles, {(len * 100).toFixed(0)} cm long. The origin is the middle of the grip; +Y is up, +Z points at the target.</p>}</div></div>
+    <Toggle label="Keep moving parts apart" hint="Slide, bolt, trigger, magazine and so on as their own nodes, for animation. Leave off for AvatarLab." value={o.parts} onChange={v => put({ parts: v, clips: v && o.clips })} />
+    <Toggle label="Animations" hint="Fire, Cycle and Reload clips, where the weapon has them. Turns on separate moving parts." value={o.clips} onChange={v => put({ clips: v, parts: v || o.parts })} />
+    <Toggle label="Clear glass" hint="See-through sights, scopes you can look through and glass bottles, as a second material. Leave off for AvatarLab." value={o.glass} onChange={v => put({ glass: v })} />
+    <Toggle label="Simpler versions" hint="Two extra GLBs with far fewer triangles, for weapons on the ground or far away." value={o.lods} onChange={v => put({ lods: v })} />
+    <Toggle label="Noor Interchange files" hint="The .noor.json manifest and the recipe with its seed. NoorArmory can open the recipe again." value={o.manifest} onChange={v => put({ manifest: v })} /></div>
+    <div className="av"><h3>In AvatarLab</h3><p>Import it as rigid gear on the <b>{SOCKET[model.def.socket]}</b> ({model.def.socket}) and keep its own origin. Hold: <b>{holdOf(model)}</b>.</p>{poses.length > 0 && <><p>To carry it instead, pick the socket and type in:</p><table><thead><tr><th /><th>Offset (m)</th><th>Rotation (°)</th></tr></thead><tbody>{poses.map(([s, p]) => <tr key={s}><td>{SOCKET[s]}</td><td>{p.offset.map(n => +n.toFixed(3)).join(', ')}</td><td>{p.rot.map(n => Math.round(n)).join(', ')}</td></tr>)}</tbody></table></>}
+      {info && <p className="hint">{info.tris.toLocaleString('en-GB')} triangles, {(len * 100).toFixed(0)} cm long. The origin is {({ grip: 'the middle of the grip', bottom: 'the middle of the underside', mount: 'the top, where it goes into the weapon' })[pivotOf(recipe.type)]}; +Y is up, +Z points at the target.</p>}</div></div>
     <footer>{run ? <div className="prog"><span>{run.label}</span><i><b style={{ width: Math.max(5, run.done * 100) + '%' }} /></i></div> : <><button className="btn" onClick={() => set({ dialog: null })}>Cancel</button><button className="btn primary" disabled={!o.complete && !o.kit} onClick={() => void go()}><Download size={14} />Export</button></>}</footer></Modal>;
 }
 const KEYS: [string, string][] = [['Drag', 'Turn the view'], ['Right-drag', 'Move the view'], ['Wheel', 'Zoom towards the pointer'], ['Click a part', 'Select that attachment'], ['F', 'Fit the weapon, or the selected attachment, to the view'], ['R', 'Vary this weapon'], ['Del', 'Take the selected attachment off'], ['Esc', 'Back to all mounts'], ['Ctrl+Z, Ctrl+Shift+Z', 'Undo, redo'], ['Ctrl+S, Ctrl+Shift+S', 'Save, save as'], ['Ctrl+O, Ctrl+E', 'Open, export'], ['Double-click a slider', "Back to the style's value"]];

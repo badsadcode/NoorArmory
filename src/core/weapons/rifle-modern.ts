@@ -1,6 +1,7 @@
 /** Modern modular rifle: flat-top receiver, handguard with mounting slots, pistol grip, tube for a stock. */
 import { mat } from '../materials';
 import type { Builder } from '../mesh';
+import { recoil, slides } from '../motion';
 import { choice, slider, weapon } from '../registry';
 import { barrel, BORE, pistolGrip, rail, RAIL_H, SIDE_ROT, sideMounts, trigger, triggerGuard } from '../gunkit';
 
@@ -93,9 +94,9 @@ weapon({
     g.at({ y: Y }, () => barrel(g, [[Z1 - 0.01, r * 1.35], [Z1 + 0.05, r * 1.3], [Z1 + 0.06, r * 1.05], [Math.max(Z1 + 0.07, gz - 0.04), r], [muzzle - 0.018, r * 0.92], [muzzle - 0.0175, 0.0064], [muzzle, 0.0064]], 0.003));
     g.use('barrel').at({ y: Y }, () => g.rod(gz - 0.06, gz - 0.035, r * 1.6)); g.at({ y: Y + 0.0165 }, () => g.rod(Z1, gz - 0.045, 0.0028));
     // ---- moving parts
-    part('bolt', [-(hw - 0.0024), 0.0742, 0.068], b => b.use('bolt').plate([[-0.034, -0.0072], [0.034, -0.0072], [0.034, 0.0072], [-0.034, 0.0072]], 0.004, { bevel: 0.0004 }));
+    part('bolt', [-(hw - 0.0024), 0.0742, 0.068], b => b.use('bolt').plate([[-0.034, -0.0072], [0.034, -0.0072], [0.034, 0.0072], [-0.034, 0.0072]], 0.004, { bevel: 0.0004 }), recoil(0.062));
     part('trigger', [0, 0.0275, 0.044], b => trigger(b));
-    part('charging_handle', [0, 0.0925, Z0 - 0.002], b => { b.use('metal').box(0, 0, -0.002, 0.012, 0.0075, 0.014, 0.0012); b.plate([[-0.0115, -0.0036, 0.001], [-0.0035, -0.0036, 0.001], [-0.0035, 0.0036, 0.001], [-0.0115, 0.0036, 0.001]], 0.046, { bevel: 0.002 }); });
+    part('charging_handle', [0, 0.0925, Z0 - 0.002], b => { b.use('metal').box(0, 0, -0.002, 0.012, 0.0075, 0.014, 0.0012); b.plate([[-0.0115, -0.0036, 0.001], [-0.0035, -0.0036, 0.001], [-0.0035, 0.0036, 0.001], [-0.0115, 0.0036, 0.001]], 0.046, { bevel: 0.002 }); }, [slides('pull', [0, 0, -1], 0.07)]);
     // ---- mounts
     mount({ id: 'optic', label: 'Optic rail', kind: 'rail', pos: [0, TOP, 0], range: [Z0 + 0.008, Z1 - 0.002] });
     if (p.guardType !== 2) mount({ id: 'front_rail', label: 'Front top rail', kind: 'rail', pos: [0, TOP, 0], range: [Z1 + 0.004, gz - 0.002] });

@@ -31,7 +31,7 @@ export function slidePos(m: MountDef, slide: number, length: number) {
   return m.kind === 'rail' ? clamp(Math.round(t / 0.01) * 0.01, Math.min(a + h, b - h), Math.max(a + h, b - h)) : t; // rails click into 10 mm slots
 }
 
-export interface AssembleOptions { /** leave the attachments off but keep their mounts */ bare?: boolean }
+export interface AssembleOptions { /** leave the attachments off but keep their mounts */ bare?: boolean; /** scopes you can look through */ glass?: boolean }
 export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
   const def = WEAPONS[recipe.type]; if (!def) throw new Error('Unknown weapon type: ' + recipe.type);
   const nodes: ModelNode[] = [], mounts: ResolvedMount[] = [], used = new Set<string>();
@@ -40,10 +40,10 @@ export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
   const node = (n: Omit<ModelNode, 'world'>) => { nodes.push({ ...n, world: n.parent < 0 ? n.matrix.clone() : nodes[n.parent].world.clone().multiply(n.matrix) }); return nodes.length - 1; };
   /** builds a weapon or attachment into the node `self`, then whatever hangs on it */
   const run = (self: number, owner: string, build: (c: BuildCtx) => void, p: Params, host: Record<string, number>, seedText: string) => {
-    const g = new Builder(recipe.detail), mine: MountDef[] = [], prefix = owner ? owner.replace(/\//g, '_') + '_' : '';
+    const g = new Builder(recipe.detail, opt.glass), mine: MountDef[] = [], prefix = owner ? owner.replace(/\//g, '_') + '_' : '';
     build({
       g, p, host, style: recipe.style, rng: new Rng(hashText(seedText) ^ recipe.seed),
-      part(name, pivot, fn) { const b = new Builder(recipe.detail); fn(b); if (b.mesh.tri.length) node({ name: prefix + name, owner, parent: self, matrix: vecMatrix(pivot), mesh: b.mesh, kind: 'part' }); },
+      part(name, pivot, fn, motion) { const b = new Builder(recipe.detail, opt.glass); fn(b); if (b.mesh.tri.length) node({ name: prefix + name, owner, parent: self, matrix: vecMatrix(pivot), mesh: b.mesh, kind: 'part', motion }); },
       mount(m) { mine.push(m); },
       anchor(id, pos, rot) { node({ name: prefix + id, owner, parent: self, matrix: vecMatrix(pos, rot), kind: 'anchor' }); },
     });
@@ -68,13 +68,13 @@ export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
 }
 
 /** one attachment by itself, origin at its mounting face: for thumbnails and for separate export */
-export function assembleAttachment(type: string, inst: AttachmentInst, host: Record<string, number>, look: Pick<Recipe, 'seed' | 'wear' | 'dirt' | 'detail'>): Model {
-  const a = ATTACHMENTS[type], g = new Builder(look.detail), nodes: ModelNode[] = [], I = () => new Matrix4();
+export function assembleAttachment(type: string, inst: AttachmentInst, host: Record<string, number>, look: Pick<Recipe, 'seed' | 'wear' | 'dirt' | 'rust' | 'detail'>, glass = false): Model {
+  const a = ATTACHMENTS[type], g = new Builder(look.detail, glass), nodes: ModelNode[] = [], I = () => new Matrix4();
   nodes.push({ name: 'attachment', owner: '', parent: -1, matrix: I(), world: I(), kind: 'attachment' });
   const mounts: ResolvedMount[] = [], add = (name: string, m: Matrix4, kind: ModelNode['kind'], mesh?: Mesh) => nodes.push({ name, owner: '', parent: 0, matrix: m, world: m.clone(), kind, mesh });
   a.build({
     g, p: attachmentParams(a, inst), host, style: '', rng: new Rng(hashText(a.id) ^ look.seed),
-    part(name, pivot, fn) { const b = new Builder(look.detail); fn(b); add(name, vecMatrix(pivot), 'part', b.mesh); },
+    part(name, pivot, fn, motion) { const b = new Builder(look.detail, glass); fn(b); add(name, vecMatrix(pivot), 'part', b.mesh); },
     mount(m) { const w = vecMatrix(m.pos, m.rot); add('mount_' + m.id, w, 'mount'); mounts.push({ ...m, path: m.id, owner: '', world: w }); },
     anchor(id, pos, rot) { add(id, vecMatrix(pos, rot), 'anchor'); },
   });

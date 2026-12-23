@@ -5,15 +5,19 @@ import { assemble, assembleAttachment } from './core/assemble';
 import { ATTACHMENTS, WEAPONS } from './core/catalog';
 import { makeRecipe, randomRecipe } from './core/recipe';
 import type { Model, Recipe } from './core/types';
+import { posed } from './export/clips';
+import { LEVELS, lodModel } from './export/lod';
+import { motionOf } from './core/motion';
 import { disposeObject, snapshot, Stage, toObject } from './view/stage';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }), stage = new Stage(renderer); renderer.setPixelRatio(1); renderer.setClearColor(0x4a4c51, 1);
-export interface Shot { type?: string; style?: string; seed?: number; attachment?: string; host?: Record<string, number>; patch?: Partial<Recipe>; yaw?: number; pitch?: number; roll?: number; label?: string; bare?: boolean; zoom?: [number, number, number, number]; tex?: number; map?: boolean }
+export interface Shot { type?: string; style?: string; seed?: number; attachment?: string; host?: Record<string, number>; patch?: Partial<Recipe>; yaw?: number; pitch?: number; roll?: number; label?: string; bare?: boolean; zoom?: [number, number, number, number]; tex?: number; map?: boolean; glass?: boolean; /** 1, 2: a simpler version */ lod?: number; /** moves every part with one of these actions to the end of its travel */ pose?: string[] }
+function pose(m: Model, actions: string[]) { m.nodes.forEach(n => { n.matrix = posed(n.matrix, motionOf(m, n).filter(q => actions.includes(q.action) && q.type !== 'stretch').map(q => [q, 1])); n.world = n.parent < 0 ? n.matrix : m.nodes[n.parent].world.clone().multiply(n.matrix); }); }
 function sheet(shots: Shot[], cols: number, w: number, h: number) {
   const c = document.createElement('canvas'), rows = Math.ceil(shots.length / cols); c.width = cols * w; c.height = rows * h; const g = c.getContext('2d')!, info: string[] = [];
   shots.forEach((s, i) => {
     const x = (i % cols) * w, y = Math.floor(i / cols) * h; try {
-      let m: Model; if (s.attachment) m = assembleAttachment(s.attachment, { type: s.attachment, params: s.patch?.params }, s.host ?? {}, { seed: 1, wear: 0.35, dirt: 0.2, detail: 'mid' }); else { const r = { ...(s.seed ? randomRecipe(s.seed, s.type, s.style) : makeRecipe(s.type!, s.style)), ...s.patch }; m = assemble(r, { bare: s.bare }); }
+      let m: Model; if (s.attachment) m = assembleAttachment(s.attachment, { type: s.attachment, params: s.patch?.params }, s.host ?? {}, { seed: 1, wear: 0.35, dirt: 0.2, detail: s.patch?.detail ?? 'mid' }, s.glass); else { const r = { ...(s.seed ? randomRecipe(s.seed, s.type, s.style) : makeRecipe(s.type!, s.style)), ...s.patch }; m = s.lod ? lodModel(r, LEVELS[s.lod - 1]) : assemble(r, { bare: s.bare, glass: s.glass }); if (s.pose) pose(m, s.pose); }
       const t0 = performance.now(), b = bake(bakeInput(m), s.tex ?? 1024), ms = performance.now() - t0;
       if (s.map) { const im = new ImageData(new Uint8ClampedArray(b.color), b.size, b.size), q = document.createElement('canvas'); q.width = q.height = b.size; q.getContext('2d')!.putImageData(im, 0, 0); g.drawImage(q, x, y, w, h); }
       else { const o = toObject(b, m.nodes); o.updateMatrixWorld(true); const upright = m.def && !['gun', 'pistol'].includes(m.def.hold); snapshot(stage, o, w, h, s.yaw ?? (upright ? 0.35 : -0.35), s.pitch ?? 0.22, 0.94, s.roll ?? (upright ? -Math.PI / 2 : 0), s.zoom && { at: new THREE.Vector3(s.zoom[0], s.zoom[1], s.zoom[2]), width: s.zoom[3] }); g.drawImage(renderer.domElement, x, y); disposeObject(o); }

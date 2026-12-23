@@ -5,11 +5,12 @@ import { clamp, noise3, smooth } from '../core/rng';
 import type { MatInst } from '../core/types';
 
 export interface Texel { r: number; g: number; b: number; rough: number; metal: number; /** metres */ height: number; glow: number }
-export interface Paint { def: MatDef; rgb: [number, number, number]; under: [number, number, number]; under2: [number, number]; wear: number; dirt: number; pattern?: Surface['pattern']; size: number; grain: 0 | 1 | 2; seed: number; cast: boolean }
+export interface Paint { def: MatDef; rgb: [number, number, number]; under: [number, number, number]; under2: [number, number]; wear: number; dirt: number; /** 0 for everything that does not rust */ rust: number; pattern?: Surface['pattern']; size: number; grain: 0 | 1 | 2; seed: number; cast: boolean }
 
-export function preparePaint(m: MatInst, s: Surface, wear: number, dirt: number, seed: number): Paint {
+const RUSTS = new Set(['steel', 'satin', 'forged', 'iron', 'damascus', 'blued', 'parkerized', 'casehard', 'castmetal', 'wire']);
+export function preparePaint(m: MatInst, s: Surface, wear: number, dirt: number, rust: number, seed: number): Paint {
   const def = MATERIALS[m.type] ?? MATERIALS.dark, u = def.under ?? ['#888888', 0.5, 0];
-  return { def, rgb: hexRgb(m.color), under: hexRgb(u[0]), under2: [u[1], u[2]], wear: m.wear ?? wear, dirt, pattern: s.pattern, size: s.size, grain: s.grain === 'x' ? 0 : s.grain === 'y' ? 1 : 2, seed: seed % 977, cast: false };
+  return { def, rgb: hexRgb(m.color), under: hexRgb(u[0]), under2: [u[1], u[2]], wear: m.wear ?? wear, dirt, rust: RUSTS.has(m.type) ? rust : 0, pattern: s.pattern, size: s.size, grain: s.grain === 'x' ? 0 : s.grain === 'y' ? 1 : 2, seed: seed % 977, cast: false };
 }
 const T = Math.PI * 2, fract = (x: number) => x - Math.floor(x);
 
@@ -83,6 +84,12 @@ export function paint(P: Paint, px: number, py: number, pz: number, nx: number, 
     case 'edge': { r += (0.78 - r) * 0.55; g += (0.79 - g) * 0.55; bl += (0.8 - bl) * 0.55; if (d.metal > 0.5) { rough = Math.max(0.16, rough * 0.7) + 0.05 * wear; const nick = noise3(px * 90, py * 260 + s, 3); if (nick > 0.8 - wear * 0.18 && edge < 0.0012 * wear) { k *= 0.62; rough += 0.25; } } break; }
     case 'feather': { const t = fract((l + Math.abs(b) * 1.2 + Math.abs(a) * 1.2) / z); h += t * 5e-5; k *= 0.85 + 0.2 * t; if (noise3(l * 60 + s, 1, 2) > 0.35) k *= 0.6; break; }
     case 'weave': { const u = fract(l / z), v = fract((a + b) / z), c = (u < 0.5) === (v < 0.5) ? 1 : 0; h += (c ? Math.sin(u * T * 2) ** 2 : Math.sin(v * T * 2) ** 2) * z * 0.05; k *= 0.82 + 0.2 * c; break; }
+  }
+
+  // ---- rust: spots that grow together, first where the finish is gone or water stays; rough, matt and slightly raised
+  if (P.rust > 0) {
+    const spot = noise3(qx * 260 + s, qy * 260 + 5, qz * 260), where = big * 0.55 + mid * 0.4 + spot * 0.25 + 0.35 * (1 - ao) + 0.35 * smooth(0.0025, 0, edge), t = smooth(0.95 - P.rust * 1.15, 1.35 - P.rust * 1.15, where) * (P.pattern === 'edge' ? 0.55 : 1), tone = 0.5 + 0.5 * mid + 0.25 * spot;
+    r += ((0.3 + 0.2 * tone) - r) * t * 0.92; g += ((0.15 + 0.1 * tone) - g) * t * 0.92; bl += ((0.08 + 0.03 * tone) - bl) * t * 0.92; rough += (0.88 - rough) * t; metal *= 1 - 0.85 * t; h += t * (6e-6 + 1.2e-5 * spot);
   }
 
   // ---- dirt gathers where it is sheltered; crevices are darker even when clean, which also carries over to tools that only read colour

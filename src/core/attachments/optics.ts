@@ -1,6 +1,6 @@
 /** Things that sit on a rail and are looked through. Origin: rail surface, +Y away from the rail, +Z towards the target. */
 import { mat } from '../materials';
-import type { Builder } from '../mesh';
+import type { Builder, P2 } from '../mesh';
 import { attachment, choice, slider } from '../registry';
 
 const body = { label: 'Body', mat: mat('anodised', '#1b1c1e') }, glass = { label: 'Glass', mat: mat('lens') }, dot = { label: 'Reticle', mat: mat('glow', '#ff2a1c') };
@@ -11,8 +11,10 @@ export function railClamp(g: Builder, z: number, len: number, top = 0.006, slot 
 }
 /** knob with a ribbed rim, axis along local +Y */
 const knob = (g: Builder, r: number, h: number, slot = 'body') => { g.use(slot).rod(0, h * 0.2, r * 0.86, r * 0.86, { axis: 'y' }); g.use(slot, { pattern: 'ribs', size: 0.0016, grain: 'y' }).rod(h * 0.2, h * 0.92, r, r, { axis: 'y', bevel: 0.0006 }); g.use(slot).rod(h * 0.92, h, r * 0.8, r * 0.8, { axis: 'y' }); };
+/** round hole for a bore to pass through */
+export const circle = (r: number, y = 0, n = 16): P2[] => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, y + Math.sin(i / n * Math.PI * 2) * r]);
 /** lens set back inside a tube */
-const lens = (g: Builder, z: number, r: number, dir: 1 | -1) => g.use('glass').lathe([[0, z - dir * 0.003], [r, z - dir * 0.003], [r, z], [r * 0.6, z + dir * 0.0009], [0, z + dir * 0.0014]]);
+export const lens = (g: Builder, z: number, r: number, dir: 1 | -1) => g.use(g.glass ? 'clear' : 'glass').lathe([[0, z - dir * 0.003], [r, z - dir * 0.003], [r, z], [r * 0.6, z + dir * 0.0009], [0, z + dir * 0.0014]]);
 
 attachment({
   id: 'red_dot', label: 'Tube red dot', group: 'Optics', fits: ['rail'], facing: 'up', eras: ['modern'], length: p => p.length * 0.6,
@@ -66,10 +68,12 @@ attachment({
 export function scopeBody(g: Builder, h: number, L: number, obj: number, tube: number, o: { turret?: number; vintage?: boolean } = {}) {
   const r = tube / 2, R = obj / 2 + 0.003, e = r * 1.42, z0 = -L * 0.5, z1 = L * 0.5, t = o.turret ?? 1;
   g.at({ y: h }, () => {
-    g.use('body', { grain: 'z' }).lathe([[e - 0.004, z0 + 0.006], [e - 0.0035, z0], [e, z0 + 0.001], [e, z0 + L * 0.1], [e * 0.97, z0 + L * 0.105], [e * 0.97, z0 + L * 0.19], [r, z0 + L * 0.24], [r, z1 - L * 0.3], [r * 1.04, z1 - L * 0.29], [R * 0.97, z1 - L * 0.13], [R, z1 - L * 0.11], [R, z1 - 0.001], [R - 0.0008, z1], [R - 0.003, z1], [R - 0.0034, z1 - 0.014], [0, z1 - 0.014], [0, z0 + 0.006]], { ring: true });
+    g.use('body', { grain: 'z' }).lathe([[e - 0.004, z0 + 0.006], [e - 0.0035, z0], [e, z0 + 0.001], [e, z0 + L * 0.1], [e * 0.97, z0 + L * 0.105], [e * 0.97, z0 + L * 0.19], [r, z0 + L * 0.24], [r, z1 - L * 0.3], [r * 1.04, z1 - L * 0.29], [R * 0.97, z1 - L * 0.13], [R, z1 - L * 0.11], [R, z1 - 0.001], [R - 0.0008, z1], [R - 0.003, z1], [R - 0.0034, z1 - 0.014],
+      ...((g.glass ? [[R - 0.0034, z1 - L * 0.13], [r - 0.0026, z1 - L * 0.3], [r - 0.0026, z0 + L * 0.24], [e - 0.004, z0 + L * 0.1]] : [[0, z1 - 0.014], [0, z0 + 0.006]]) as [number, number][])], { ring: true });
     if (!o.vintage) { g.use('body', { pattern: 'ribs', size: 0.0024, grain: 'z' }).pipe(z0 + L * 0.2, z0 + L * 0.25, e * 0.99, r * 0.98); g.at({ z: z0 + L * 0.225, rz: -30 }, () => g.box(0, e, 0, 0.004, 0.006, L * 0.03, 0.001)); }
     const zt = -L * 0.03; // turrets
-    g.use('body').box(0, 0, zt, tube * 1.16, tube * 1.16, 0.026 * (0.6 + t * 0.4), 0.003);
+    const q = tube * 0.58, qd = 0.013 * (0.6 + t * 0.4);
+    if (g.glass) g.use('body').prism([[-q, -q, 0.003], [q, -q, 0.003], [q, q, 0.003], [-q, q, 0.003]], zt - qd, zt + qd, { bevel: 0.003, holes: [circle(r - 0.0008)], rim: 0 }); else g.use('body').box(0, 0, zt, q * 2, q * 2, qd * 2, 0.003);
     const tr = 0.0085 * (0.8 + 0.4 * t), th = 0.011 * t + 0.003;
     g.at({ y: r * 1.1, z: zt }, () => knob(g, tr, th)); g.right(() => g.at({ x: r * 1.1, z: zt, rz: -90 }, () => knob(g, tr, th * 0.9))); if (!o.vintage) g.at({ x: r * 1.1, z: zt, rz: -90 }, () => knob(g, tr * 1.15, th * 0.7));
     lens(g, z1 - 0.012, R - 0.0032, 1); lens(g, z0 + 0.0045, e - 0.0034, -1);
@@ -93,7 +97,13 @@ attachment({
   build({ g, p, anchor }) {
     const s = p.size; railClamp(g, 0, 0.05, 0.006);
     g.at({ s }, () => {
-      g.use('body').plate([[-0.043, 0.012, 0.004], [-0.026, 0.004], [0.026, 0.004], [0.034, 0.012, 0.004], [0.052, 0.018, 0.003], [0.052, 0.05, 0.004], [0.022, 0.051, 0.006], [0.012, 0.056, 0.005], [-0.026, 0.056, 0.006], [-0.043, 0.048, 0.005]], 0.031, { bevel: 0.0055, round: true });
+      const side: P2[] = [[-0.043, 0.012, 0.004], [-0.026, 0.004], [0.026, 0.004], [0.034, 0.012, 0.004], [0.052, 0.018, 0.003], [0.052, 0.05, 0.004], [0.022, 0.051, 0.006], [0.012, 0.056, 0.005], [-0.026, 0.056, 0.006], [-0.043, 0.048, 0.005]];
+      if (!g.glass) g.use('body').plate(side, 0.031, { bevel: 0.0055, round: true });
+      else { // the same housing as a shell round an open channel: two walls, floor, roof and both ends
+        g.use('body').both(() => g.at({ x: 0.0146 }, () => g.plate(side, 0.0018, { bevel: 0.0009 })));
+        g.plate([[-0.043, 0.012, 0.004], [-0.026, 0.004], [0.026, 0.004], [0.034, 0.012, 0.004], [0.052, 0.018, 0.003], [0.052, 0.0204], [-0.043, 0.0204]], 0.0285, { bevel: 0.0006 }); g.plate([[-0.043, 0.0476], [0.052, 0.0476], [0.052, 0.05], [0.022, 0.051, 0.006], [0.012, 0.056, 0.005], [-0.026, 0.056, 0.006], [-0.043, 0.048, 0.002]], 0.0285, { bevel: 0.0006 });
+        for (const [z, y0, y1] of [[-0.041, 0.014, 0.0478], [0.05, 0.019, 0.0495]]) g.prism([[-0.0148, y0], [0.0148, y0], [0.0148, y1], [-0.0148, y1]], z - 0.0018, z + 0.0018, { bevel: 0.0004, holes: [circle(0.01345, 0.034)], rim: 0 });
+      }
       g.at({ y: 0.034 }, () => { g.pipe(-0.062, -0.036, 0.0175, 0.014); g.pipe(0.046, 0.072, 0.0195, 0.0163); lens(g, -0.056, 0.0142, -1); lens(g, 0.064, 0.0165, 1); g.use('body', { pattern: 'ribs', size: 0.0024, grain: 'z' }).pipe(-0.054, -0.046, 0.0184, 0.015); });
       g.at({ y: 0.0545, z: -0.006 }, () => knob(g, 0.0075, 0.008)); g.right(() => g.at({ x: 0.0145, y: 0.036, z: -0.006, rz: -90 }, () => knob(g, 0.0075, 0.008)));
       g.use('dot').box(0, 0.0512, 0.034, 0.0032, 0.0022, 0.034, 0.0006);

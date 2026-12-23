@@ -9,12 +9,12 @@ interface Native {
   onMenu(fn: (cmd: string) => void): void; onClose(fn: (save: boolean) => void): void; onFile(fn: (f: Picked) => void): void; startFile(): Promise<Picked | null>; close(): void; title(t: string, dirty: boolean): void;
 }
 declare global { interface Window { armory?: Native } }
-const N = typeof window === 'undefined' ? undefined : window.armory, FILTER = [{ name: 'NoorArmory project', extensions: ['armory'] }];
+const N = typeof window === 'undefined' ? undefined : window.armory, FILTER = [{ name: 'NoorArmory project', extensions: ['armory'] }], OPENS = [{ name: 'NoorArmory project or recipe', extensions: ['armory', 'json'] }];
 export const isDesktop = !!N;
 const download = (name: string, bytes: Uint8Array) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes as BlobPart])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return name; };
 export const platform = {
   async open(): Promise<Picked | null> {
-    if (N) return (await N.open(FILTER))[0] ?? null;
+    if (N) return (await N.open(OPENS))[0] ?? null;
     return new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.armory,.json'; i.oncancel = () => ok(null); i.onchange = async () => { const f = i.files?.[0]; ok(f ? { name: f.name, path: '', bytes: new Uint8Array(await f.arrayBuffer()) } : null); }; i.click(); });
   },
   save: async (path: string | null, suggested: string, bytes: Uint8Array) => (N ? N.save(path, suggested, bytes, FILTER) : download(suggested, bytes)),

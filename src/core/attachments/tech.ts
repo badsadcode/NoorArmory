@@ -48,10 +48,11 @@ attachment({
   id: 'sight_smart', label: 'Smart scope', group: 'Optics', fits: ['rail'], facing: 'up', eras, length: p => p.length * 0.62, params: [slider('length', 'Length', 0.09, 0.24, 0.13, 'mm'), slider('size', 'Size', 0.85, 1.3, 1, 'x')], slots: { ...slots, lens: { label: 'Lens', mat: mat('lens') } },
   build({ g, p, anchor }) {
     const k = p.size, L = p.length / 2, c = 0.031 * k + 0.002, w = 0.034 * k, h = 0.036 * k, b = c - h / 2; railClamp(g, -L * 0.36, 0.022); railClamp(g, L * 0.36, 0.022); g.use('body').plate([[-L * 0.62, 0.004], [L * 0.62, 0.004], [L * 0.5, b + 0.004], [-L * 0.5, b + 0.004]], 0.018, { bevel: 0.002 });
-    g.prism(octo(w * 0.86, h, 0.008 * k, c), -L + 0.004, L - 0.004, { bevel: 0.002 }); // body, then a hood in front, a screen behind and armour in between
-    g.use('shell').prism(octo(w * 1.06, h * 1.08, 0.009 * k, c), L - 0.03, L + 0.004, { bevel: 0.0022, holes: [octo(w * 0.8, h * 0.8, 0.006 * k, c)] }); g.use('lens').prism(octo(w * 0.82, h * 0.82, 0.006 * k, c), L - 0.012, L - 0.0085, { bevel: 0 });
+    const bore = g.glass ? { holes: [octo(w * 0.64, h * 0.72, 0.005 * k, c)], rim: 0 } : {};
+    g.prism(octo(w * 0.86, h, 0.008 * k, c), -L + 0.004, L - 0.004, { bevel: 0.002, ...bore }); // body, then a hood in front, a screen behind and armour in between
+    g.use('shell').prism(octo(w * 1.06, h * 1.08, 0.009 * k, c), L - 0.03, L + 0.004, { bevel: 0.0022, holes: [octo(w * 0.8, h * 0.8, 0.006 * k, c)] }); g.use(g.glass ? 'clear' : 'lens').prism(octo(w * 0.82, h * 0.82, 0.006 * k, c), g.glass ? L - 0.003 : L - 0.012, g.glass ? L - 0.0018 : L - 0.0085, { bevel: 0 });
     armour(g, w * 0.54, [[-L + 0.018, b + 0.004], [L - 0.05, b + 0.004], [L - 0.036, c + 0.004], [L - 0.036, c + h * 0.4], [-L + 0.03, c + h * 0.4], [-L + 0.018, c + h * 0.1]], { t: 0.005, slot: 'shell', holes: slits(-L * 0.4, L - 0.05, Math.max(2, Math.round(L / 0.022)), c + 0.001, 0.008 * k) }); lightLine(g, w * 0.45, [[-L * 0.42, c + 0.001], [L - 0.05, c + 0.001]], 0.008 * k);
-    g.use('body').box(0, c + h * 0.5 + 0.002, -L * 0.1, 0.014 * k, 0.008, L * 0.7, 0.002); counter(g, { y: c - 0.0115 * k, z: -L + 0.0035 }, 88, 0.024 * k, 0.021 * k); anchor('sight_eye', [0, c, -L - 0.07]);
+    g.use('body').box(0, c + h * 0.5 + 0.002, -L * 0.1, 0.014 * k, 0.008, L * 0.7, 0.002); if (g.glass) g.use('clear').prism(octo(w * 0.66, h * 0.74, 0.005 * k, c), -L + 0.005, -L + 0.0062, { bevel: 0 }); else counter(g, { y: c - 0.0115 * k, z: -L + 0.0035 }, 88, 0.024 * k, 0.021 * k); anchor('sight_eye', [0, c, -L - 0.07]);
   },
 });
 attachment({

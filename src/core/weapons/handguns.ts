@@ -1,6 +1,7 @@
 /** Handguns: self-loading pistol, revolver, flintlock pistol. */
 import { mat } from '../materials';
 import { spline, v3 } from '../mesh';
+import { chambers, recoil } from '../motion';
 import { choice, slider, weapon } from '../registry';
 import { barrel, frontSight, pistolGrip, rail, SIDE_ROT, trigger, triggerGuard } from '../gunkit';
 import { lockwork } from './long-old';
@@ -44,7 +45,7 @@ weapon({
       s.use('slide', { pattern: 'serrate', size: 0.0036, grain: 'z' }); s.both(() => { s.at({ x: w / 2 }, () => { s.plate([[0.007, Y0 + 0.003], [0.036, Y0 + 0.003], [0.039, Y1 - b * 1.4 - 0.001], [0.01, Y1 - b * 1.4 - 0.001]], 0.0011, { bevel: 0.0003 }); if (p.frame === 0 && L > 0.16) s.plate([[L - 0.034, Y0 + 0.003], [L - 0.013, Y0 + 0.003], [L - 0.01, Y1 - b * 1.4 - 0.001], [L - 0.031, Y1 - b * 1.4 - 0.001]], 0.0011, { bevel: 0.0003 }); }); });
       s.use('metal'); s.prism([[-0.0095, Y1 - 0.001], [0.0095, Y1 - 0.001], [0.0085, Y1 + 0.0062, 0.001], [0.0016, Y1 + 0.0062], [0.0016, Y1 + 0.0028], [-0.0016, Y1 + 0.0028], [-0.0016, Y1 + 0.0062], [-0.0085, Y1 + 0.0062, 0.001]], 0.005, 0.0125, { bevel: 0.0005 }); s.plate([[L - 0.019, Y1 - 0.0005], [L - 0.009, Y1 - 0.0005], [L - 0.0105, Y1 + 0.0052], [L - 0.0135, Y1 + 0.0055]], 0.0034, { bevel: 0.0004 });
       s.right(() => s.box(w / 2 + 0.0002, Y0 + h * 0.62, port - 0.014, 0.0016, 0.0048, 0.027, 0.0005));
-    });
+    }, recoil(Math.min(0.046, p.slide * 0.23)));
     const muzzle = front + (p.slide > 0.19 && p.cut ? 0.014 : 0.0022);
     part('barrel', [0, bore, front], s => barrel(s, [[-0.05, 0.0074], [muzzle - front, 0.0074]], 0.0046));
     if (p.frame === 2) g.use('metal').at({ y: y0 - 0.0032 }, () => g.rod(front - 0.012, front + 0.001, 0.0062)); else g.use('metal').at({ y: y0 - 0.001 }, () => g.rod(front - 0.02, front - 0.0015, 0.0036));
@@ -96,7 +97,7 @@ weapon({
       s.use('cylinder').lathe([[0, 0], [R - 0.0008, 0], [R, 0.0008], [R, back], [R - 0.0004, back + 0.0006], [R - fl, back + 0.004], [0, back + 0.004]], { seg: n * m }); s.prism(fluted, back, Lc, { bevel: 0.0008 });
       s.use('dark'); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 2, q = R * 0.63; s.at({ x: Math.cos(a) * q, y: Math.sin(a) * q }, () => { s.use('dark').rod(Lc - 0.002, Lc + 0.00012, 0.0049, 0.0049, { bevel: 0, seg: 12 }); s.use('cylinder').pipe(Lc - 0.002, Lc + 0.0003, 0.0056, 0.0048, { bevel: 0 }); }); }
       s.use('small').rod(Lc, Lc + 0.0035, 0.0042);
-    });
+    }, chambers(n));
     part('hammer', [0, 0.05, -0.016], s => { s.use('small').at({ rx: -8 }, () => { s.plate([[-0.005, -0.008], [0.008, -0.008], [0.0095, 0.012], [0.0105, 0.0235, 0.002], [0.003, 0.0225, 0.003], [-0.006, 0.0255, 0.003], [-0.0145, 0.0305, 0.002], [-0.0135, 0.026, 0.003], [-0.004, 0.0135, 0.005]], 0.0074, { bevel: 0.001 }); }); });
     part('trigger', [0, 0.0215, 0.034], s => trigger(s, 'small', 0.0225));
     if (p.top || p.underlug === 2) mount({ id: 'optic', label: 'Top strap', kind: 'drilled', pos: [0, top - 0.0008 + (p.top ? 0.005 : 0), (z0 + z1) / 2 + 0.01], host: { len: 0.07 } });

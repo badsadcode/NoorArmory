@@ -13,9 +13,17 @@ export function makeRecipe(type: string, style?: string, seed = 1): Recipe {
   return { version: 1, name: s.label, type, style: sid, seed, params: {}, mats: {}, wear: 0.35, dirt: 0.2, detail: 'mid', attachments };
 }
 
+/**
+ * One number for how used a weapon looks, 0 = new, 1 = found in a ditch. Give every weapon of a set the same number and
+ * they look equally old. 0.35 is how weapons come out of the library; rust only starts beyond that.
+ */
+export const worn = (x: number) => { const v = Math.min(1, Math.max(0, x)), r = (n: number) => +n.toFixed(3); return { wear: r(v), dirt: r(v < 0.35 ? v * 0.2 / 0.35 : 0.2 + (v - 0.35) * 0.6 / 0.65), rust: r(Math.max(0, (v - 0.35) / 0.65)) }; };
+/** wear, dirt and rust, to carry over to another weapon */
+export const ageOf = (r: Recipe) => ({ wear: r.wear, dirt: r.dirt, ...(r.rust ? { rust: r.rust } : {}) });
+
 /** same type, style and seed -> the same weapon, always */
 export function randomRecipe(seed: number, type?: string, style?: string): Recipe {
-  const R = new Rng(hashText('armory') ^ seed), t = type ?? R.pick(Object.keys(WEAPONS)), d = WEAPONS[t], r = makeRecipe(t, style ?? R.pick(Object.keys(d.styles)), seed), s = styleOf(d, r.style);
+  const R = new Rng(hashText('armory') ^ seed), t = type ?? R.pick(Object.keys(WEAPONS).filter(k => WEAPONS[k].family !== 'Ammunition')), d = WEAPONS[t], r = makeRecipe(t, style ?? R.pick(Object.keys(d.styles)), seed), s = styleOf(d, r.style);
   const p: Params = {};
   for (const q of d.params) {
     if (s.fixed?.includes(q.id)) { R.next(); continue; }
@@ -42,7 +50,7 @@ export function prune(r: Recipe): Recipe {
 /** keeps what still fits when the style changes and fills the rest from the new style's loadout */
 export function restyle(r: Recipe, style: string): Recipe {
   const next = makeRecipe(r.type, style, r.seed), d = WEAPONS[r.type];
-  next.wear = r.wear; next.dirt = r.dirt; next.detail = r.detail;
+  Object.assign(next, ageOf(r)); next.detail = r.detail;
   const mounts = new Map(assemble(next).mounts.map(m => [m.path, m]));
   const came = makeRecipe(r.type, r.style).attachments; // what the old style brought along makes way, what was chosen by hand stays
   for (const [k, a] of Object.entries(r.attachments)) { const m = mounts.get(k), def = ATTACHMENTS[a.type]; if (m && (!next.attachments[k] || a.type !== came[k]?.type) && def && fits(def, m, d, style)) next.attachments[k] = a; }
@@ -60,7 +68,7 @@ export function readRecipe(text: string): { recipe: Recipe; notes: string[] } {
   const matsOf = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, { type?: string; color?: string; wear?: number }>).filter(([, m]) => m && typeof m.type === 'string' && m.type in MATS && /^#[0-9a-f]{6}$/i.test(m.color ?? '')).map(([k, m]) => [k, { type: m.type!, color: m.color!, ...(typeof m.wear === 'number' ? { wear: m.wear } : {}) }]));
   const attachments: Record<string, AttachmentInst> = {};
   for (const [k, a] of Object.entries((x.attachments ?? {}) as Record<string, AttachmentInst>)) { if (!a || !ATTACHMENTS[a.type]) { notes.push(`Unknown attachment left out: ${a?.type ?? k}`); continue; } attachments[k] = { type: a.type, slide: num(a.slide, 0.5), params: nums(a.params), mats: matsOf(a.mats) }; }
-  const recipe: Recipe = { ...base, name: String(x.name ?? base.name).slice(0, 80), seed: num(x.seed, 1) >>> 0, params: nums(x.params), mats: matsOf(x.mats), wear: Math.min(1, Math.max(0, num(x.wear, 0.35))), dirt: Math.min(1, Math.max(0, num(x.dirt, 0.2))), detail: ['low', 'mid', 'high'].includes(x.detail) ? x.detail : 'mid', attachments };
+  const recipe: Recipe = { ...base, name: String(x.name ?? base.name).slice(0, 80), seed: num(x.seed, 1) >>> 0, params: nums(x.params), mats: matsOf(x.mats), wear: Math.min(1, Math.max(0, num(x.wear, 0.35))), dirt: Math.min(1, Math.max(0, num(x.dirt, 0.2))), ...(num(x.rust, 0) > 0 ? { rust: Math.min(1, num(x.rust, 0)) } : {}), detail: ['low', 'mid', 'high'].includes(x.detail) ? x.detail : 'mid', attachments };
   const lost = assemble(recipe).dropped; if (lost.length) notes.push(`These attachments no longer fit and were removed: ${lost.join(', ')}`);
   return { recipe: prune(recipe), notes };
 }

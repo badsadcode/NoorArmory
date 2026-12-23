@@ -7,10 +7,11 @@
  */
 import type { Matrix4 } from 'three';
 import type { Builder, Mesh } from './mesh';
+import type { Motion } from './motion';
 import type { Rng } from './rng';
 
 export type Vec = [number, number, number];
-export type Family = 'Handguns' | 'Long guns' | 'Knives' | 'Swords' | 'Axes & blunt' | 'Polearms' | 'Bows' | 'Crossbows' | 'Staves';
+export type Family = 'Handguns' | 'Long guns' | 'Knives' | 'Swords' | 'Axes & blunt' | 'Polearms' | 'Bows' | 'Crossbows' | 'Staves' | 'Throwables' | 'Ammunition';
 export type Era = 'ancient' | 'medieval' | 'gunpowder' | 'frontier' | 'wartime' | 'coldwar' | 'modern' | 'future' | 'scifi' | 'fiction';
 export const ERAS: Record<Era, string> = {
   ancient: 'Ancient', medieval: 'Medieval', gunpowder: 'Musket age', frontier: '19th century',
@@ -37,6 +38,7 @@ export interface Recipe {
   params: Params;                                // only the values that differ from the style
   mats: Record<string, MatInst>;                 // only the slots that differ from the style
   wear: number; dirt: number;                    // 0..1
+  rust?: number;                                 // 0..1, on iron and steel only; missing = 0
   detail: Detail;
   /** mount path -> attachment. A mount that sits on an attachment has a path such as "left/rail". */
   attachments: Record<string, AttachmentInst>;
@@ -70,7 +72,7 @@ export interface BuildCtx {
   style: string;
   host: Record<string, number>;                  // attachments: sizes of the mount; weapons: {}
   /** geometry for a separate named node with its own pivot (slide, bolt, trigger ...) so a game can animate it */
-  part(name: string, pivot: Vec, fn: (g: Builder) => void): void;
+  part(name: string, pivot: Vec, fn: (g: Builder) => void, /** how it moves; default: by its name, see motion.ts */ motion?: Motion[]): void;
   mount(m: MountDef): void;
   anchor(id: string, pos: Vec, rot?: Vec): void;
 }
@@ -90,6 +92,8 @@ export interface WeaponDef {
   params: ParamDef[];
   slots: Record<string, { label: string; mat: MatInst }>;
   styles: Record<string, StyleDef>;
+  /** kilograms, where the shape alone does not tell (facts.ts) */
+  mass?(p: Params, style: string): number;
   build(c: BuildCtx): void;
 }
 export type AttachmentGroup = 'Optics' | 'Muzzle' | 'Under barrel' | 'Lights & lasers' | 'Rails' | 'Magazines' | 'Stocks' | 'Slings' | 'Fittings' | 'Archery' | 'Energy';
@@ -118,6 +122,7 @@ export interface ModelNode {
   world: Matrix4;                                // relative to the grip
   mesh?: Mesh;
   kind: 'body' | 'part' | 'mount' | 'anchor' | 'attachment';
+  motion?: Motion[];
 }
 export interface ResolvedMount extends MountDef { path: string; owner: string; world: Matrix4; item?: AttachmentInst }
 export interface Model {
@@ -128,4 +133,6 @@ export interface Model {
   mats: Record<string, Record<string, MatInst>>;
   /** attachments in the recipe that found no mount or do not fit it */
   dropped: string[];
+  /** a simpler version for a distance (export/lod.ts) */
+  far?: boolean;
 }

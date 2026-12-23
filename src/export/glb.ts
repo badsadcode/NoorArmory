@@ -3,15 +3,17 @@ import type { Matrix4 } from 'three';
 
 export interface GlbMesh { position: Float32Array; normal: Float32Array; /** v up, as baked */ uv: Float32Array; index: Uint32Array; clear?: boolean }
 export interface GlbNode { name: string; parent: number; /** relative to the parent */ matrix: Matrix4; mesh?: GlbMesh[]; extras?: Record<string, unknown> }
+/** one animation; `node` is an index into the nodes, rotations are quaternions x, y, z, w */
+export interface GlbClip { name: string; tracks: { node: number; path: 'translation' | 'rotation'; times: Float32Array; values: Float32Array }[] }
 /** PNG files, top row first */
 export interface GlbTextures { color: Uint8Array; orm: Uint8Array; normal: Uint8Array; emissive?: Uint8Array }
 
-export function writeGLB(name: string, nodes: GlbNode[], tex: GlbTextures): Uint8Array {
+export function writeGLB(name: string, nodes: GlbNode[], tex: GlbTextures, clips: GlbClip[] = []): Uint8Array {
   const chunks: Uint8Array[] = [], views: object[] = [], accessors: object[] = []; let size = 0;
   const view = (b: Uint8Array, target?: number) => { const pad = (4 - size % 4) % 4; if (pad) { chunks.push(new Uint8Array(pad)); size += pad; } views.push({ buffer: 0, byteOffset: size, byteLength: b.length, ...(target ? { target } : {}) }); chunks.push(b); size += b.length; return views.length - 1; };
   const bytes = (a: ArrayBufferView) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
-  const accessor = (a: Float32Array | Uint16Array | Uint32Array, type: 'SCALAR' | 'VEC2' | 'VEC3', target: number, range = false) => {
-    const n = { SCALAR: 1, VEC2: 2, VEC3: 3 }[type], x: Record<string, unknown> = { bufferView: view(bytes(a), target), componentType: a instanceof Float32Array ? 5126 : a instanceof Uint16Array ? 5123 : 5125, count: a.length / n, type };
+  const accessor = (a: Float32Array | Uint16Array | Uint32Array, type: 'SCALAR' | 'VEC2' | 'VEC3' | 'VEC4', target?: number, range = false) => {
+    const n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type], x: Record<string, unknown> = { bufferView: view(bytes(a), target), componentType: a instanceof Float32Array ? 5126 : a instanceof Uint16Array ? 5123 : 5125, count: a.length / n, type };
     if (range) { const lo = Array(n).fill(Infinity) as number[], hi = Array(n).fill(-Infinity) as number[]; a.forEach((v, i) => { const k = i % n; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }); x.min = lo; x.max = hi; }
     accessors.push(x); return accessors.length - 1;
   };
@@ -32,8 +34,9 @@ export function writeGLB(name: string, nodes: GlbNode[], tex: GlbTextures): Uint
     return o;
   });
   nodes.forEach((n, i) => { if (n.parent >= 0) ((out[n.parent].children ??= []) as number[]).push(i); });
+  const animations = clips.map(c => { const samplers: object[] = [], channels = c.tracks.map(t => ({ sampler: samplers.push({ input: accessor(t.times, 'SCALAR', undefined, true), output: accessor(t.values, t.path === 'rotation' ? 'VEC4' : 'VEC3'), interpolation: 'LINEAR' }) - 1, target: { node: t.node, path: t.path } })); return { name: c.name, samplers, channels }; });
   const pad = (4 - size % 4) % 4; if (pad) { chunks.push(new Uint8Array(pad)); size += pad; }
-  const json = { asset: { version: '2.0', generator: 'NoorArmory' }, scene: 0, scenes: [{ name, nodes: nodes.flatMap((n, i) => (n.parent < 0 ? [i] : [])) }], nodes: out, meshes, materials, textures: files.map((_, i) => ({ sampler: 0, source: i })), samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }], images, accessors, bufferViews: views, buffers: [{ byteLength: size }] };
+  const json = { asset: { version: '2.0', generator: 'NoorArmory' }, scene: 0, scenes: [{ name, nodes: nodes.flatMap((n, i) => (n.parent < 0 ? [i] : [])) }], nodes: out, meshes, ...(animations.length ? { animations } : {}), materials, textures: files.map((_, i) => ({ sampler: 0, source: i })), samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }], images, accessors, bufferViews: views, buffers: [{ byteLength: size }] };
   let js = new TextEncoder().encode(JSON.stringify(json)); if (js.length % 4) { const p = new Uint8Array(js.length + 4 - js.length % 4).fill(32); p.set(js); js = p; }
   const file = new Uint8Array(28 + js.length + size), dv = new DataView(file.buffer); [0x46546c67, 2, file.length, js.length, 0x4e4f534a].forEach((v, i) => dv.setUint32(i * 4, v, true)); file.set(js, 20);
   let o = 20 + js.length; dv.setUint32(o, size, true); dv.setUint32(o + 4, 0x004e4942, true); o += 8; for (const c of chunks) { file.set(c, o); o += c.length; } return file;

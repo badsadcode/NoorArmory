@@ -1,7 +1,7 @@
 /** App state. The recipe is the document; every change goes through edit(), so undo, autosave and the view follow by themselves. */
 import { create } from 'zustand';
 import { assemble } from '../core/assemble';
-import { makeRecipe, randomRecipe, readRecipe, restyle } from '../core/recipe';
+import { ageOf, makeRecipe, randomRecipe, readRecipe, restyle } from '../core/recipe';
 import type { Model, Recipe } from '../core/types';
 import { platform, type Picked } from './platform';
 
@@ -35,15 +35,15 @@ export function undo() { const s = get(), r = s.past.at(-1); if (!r) return; las
 export function redo() { const s = get(), r = s.future[0]; if (!r) return; lastKey = ''; set({ ...show(r), past: [...s.past, s.recipe], future: s.future.slice(1), dirty: true }); }
 
 /** picking the type that is already open only changes its style and keeps the attachments that still fit */
-export const choose = (type: string, style: string) => { const r = get().recipe; replace(r.type === type && r.style !== style ? restyle(r, style) : makeRecipe(type, style, r.seed)); };
+export const choose = (type: string, style: string) => { const r = get().recipe; replace(r.type === type && r.style !== style ? restyle(r, style) : { ...makeRecipe(type, style, r.seed), ...ageOf(r) }); };
 const dice = () => Math.floor(Math.random() * 1e6) + 1;
 export const surprise = () => replace(randomRecipe(dice()));
-export const vary = () => { const r = get().recipe, n = randomRecipe(dice(), r.type, r.style); replace({ ...n, detail: r.detail }); };
+export const vary = () => { const r = get().recipe, n = randomRecipe(dice(), r.type, r.style); replace({ ...n, ...ageOf(r), detail: r.detail }); };
 
 // ---------------------------------------------------------------- files
 const text = (r: Recipe) => new TextEncoder().encode(JSON.stringify(r, null, 2)), base = (p: string) => p.split(/[\\/]/).pop()!;
 function load(f: Picked) {
-  try { const { recipe, notes } = readRecipe(new TextDecoder().decode(f.bytes)); set({ ...show(recipe), past: [], future: [], file: f.path || null, dirty: false, mount: null }); toast(notes.length ? notes.join(' ') : `Opened ${f.name}`, { error: notes.length > 0 }); }
+  try { const { recipe, notes } = readRecipe(new TextDecoder().decode(f.bytes)); set({ ...show(recipe), past: [], future: [], file: f.path.endsWith('.armory') ? f.path : null /* never save over an exported recipe: its manifest holds a checksum */, dirty: false, mount: null }); toast(notes.length ? notes.join(' ') : `Opened ${f.name}`, { error: notes.length > 0 }); }
   catch (e) { toast(`${f.name} could not be opened. ${(e as Error).message}`, { error: true }); }
 }
 const guard = (then: () => void) => { if (!get().dirty) return then(); toast('This weapon has unsaved changes.', { action: { label: 'Go on without saving', run: then } }); };

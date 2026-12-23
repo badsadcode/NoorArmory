@@ -17,7 +17,7 @@ export interface Unwrapped {
 }
 const CREASE = Math.cos(36 * Math.PI / 180), CHART = Math.cos(52 * Math.PI / 180), SHARP = Math.cos(34 * Math.PI / 180); // sharp edges get worn paint; a 12-sided rod turns 30 degrees per side and must not
 
-export function unwrap(parts: SourcePart[], size: number, pad: number, low = false): Unwrapped {
+export function unwrap(parts: SourcePart[], size: number, pad: number, low = false, /** do not cut long pieces: for distant versions, where triangles count more than texture */ whole = false): Unwrapped {
   // ---- collect in model space
   const P: number[] = [], part: number[] = [], surf: number[] = [], surfaces: Unwrapped['surfaces'] = [];
   parts.forEach((s, pi) => {
@@ -27,7 +27,7 @@ export function unwrap(parts: SourcePart[], size: number, pad: number, low = fal
       part.push(pi); surf.push(base + s.mesh.surf[t / 3]);
     }
   });
-  slice(P, part, surf);
+  if (!whole) slice(P, part, surf);
   // ---- weld and drop slivers that collapsed to nothing. Parts and separate solids that merely touch are welded too, which does no harm.
   const key = new Map<string, number>(), W: number[] = [], pos: number[] = [], kp: number[] = [], ks: number[] = [], fn: number[] = [], vol: number[] = [];
   for (let t = 0; t < P.length; t += 9) {

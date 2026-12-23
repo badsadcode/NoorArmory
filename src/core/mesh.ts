@@ -27,7 +27,8 @@ export class Builder {
   mesh: Mesh = { pos: [], tri: [], surf: [], surfaces: [] };
   private m = new Matrix4();
   private surface = 0;
-  constructor(public detail: Detail = 'mid') { this.use('metal'); }
+  /** `glass`: build tubes hollow with see-through lenses, for exports with clear glass; otherwise lenses are painted on solid ends, which costs fewer triangles */
+  constructor(public detail: Detail = 'mid', readonly glass = false) { this.use('metal'); }
 
   // ---------------------------------------------------------------- state
   /** choose the material slot for everything built from here on */
@@ -136,7 +137,7 @@ export class Builder {
     return this.seal(from);
   }
   /** the same, seen from the front: outline in (x, y), depth along z from z0 to z1 */
-  prism(outline: P2[], z0: number, z1: number, o: { bevel?: number; holes?: P2[][]; round?: boolean } = {}) {
+  prism(outline: P2[], z0: number, z1: number, o: { bevel?: number; holes?: P2[][]; round?: boolean; rim?: number } = {}) {
     return this.at({ z: (z0 + z1) / 2, ry: -90 }, () => this.plate(outline.map(([x, y, r]) => [-x, y, r] as P2), z1 - z0, { ...o, holes: o.holes?.map(h => h.map(([x, y, r]) => [-x, y, r] as P2)) }));
   }
   /** chamfered box centred on (x, y, z); w along x, h along y, d along z */

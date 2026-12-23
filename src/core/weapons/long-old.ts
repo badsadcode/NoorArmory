@@ -1,6 +1,7 @@
 /** Long guns up to the World Wars: muskets, lever and bolt rifles, double guns, early submachine guns. */
 import { mat } from '../materials';
 import { spline, v3 } from '../mesh';
+import { boltAction, slides } from '../motion';
 import { choice, slider, weapon } from '../registry';
 import { barrel, boltHandle, frontSight, rearSight, SIDE_ROT, trigger, triggerGuard, woodStock } from '../gunkit';
 import type { BuildCtx } from '../types';
@@ -69,7 +70,7 @@ weapon({
     // receiver: ring, open bridge, tang
     g.at({ y }, () => { g.use('metal').rod(0.08, z0 + 0.006, 0.0165, 0.0165, { bevel: 0.0016 }); g.rod(-0.048, -0.012, 0.0162, 0.0162, { bevel: 0.0016 }); g.rod(z0 + 0.005, z0 + 0.03, 0.0158, r * 1.25); }); g.use('metal').box(0, y - 0.0125, 0.04, 0.031, 0.016, 0.12, 0.002); g.box(0.0142, y + 0.001, 0.034, 0.004, 0.013, 0.1, 0.001); g.loft([{ t: -0.09, o: 0.0475, w: 0.012, h: 0.006, e: 4 }, { t: -0.046, o: y - 0.01, w: 0.019, h: 0.016, e: 4 }], { linear: true });
     g.at({ y }, () => barrel(g, [[z0 + 0.02, r * 1.24], [z0 + 0.08, r * 1.04], [z1 - (p.magazine === 2 ? 0.02 : 0.004), r * 0.86], [z1 - (p.magazine === 2 ? 0.0195 : 0.0038), p.magazine === 2 ? 0.0074 : r * 0.86], [z1, p.magazine === 2 ? 0.0074 : r * 0.84]], 0.0039));
-    part('bolt', [0, y, 0.0], b => { b.use('bolt').rod(-0.074, 0.084, 0.0092); b.rod(-0.095, -0.07, 0.0088, 0.0108); b.rod(-0.102, -0.094, 0.0062, 0.0088); b.use('bolt').right(() => b.box(0.0085, 0.004, 0.045, 0.0038, 0.0072, 0.082, 0.0008)); b.at({ z: -0.03 }, () => boltHandle(b, { bent: p.bolt === 0 })); if (p.sights === 2) b.box(0, 0.014, -0.082, 0.0042, 0.018, 0.015, 0.001); });
+    part('bolt', [0, y, 0.0], b => { b.use('bolt').rod(-0.074, 0.084, 0.0092); b.rod(-0.095, -0.07, 0.0088, 0.0108); b.rod(-0.102, -0.094, 0.0062, 0.0088); b.use('bolt').right(() => b.box(0.0085, 0.004, 0.045, 0.0038, 0.0072, 0.082, 0.0008)); b.at({ z: -0.03 }, () => boltHandle(b, { bent: p.bolt === 0 })); }, boltAction(0.075)); if (p.sights === 2) part('bolt_body', [0, y, 0], b => { b.use('bolt').box(0, 0.014, -0.082, 0.0042, 0.018, 0.015, 0.001); }, [slides('pull', [0, 0, -1], 0.075, { after: 'lift' })]);
     part('trigger', [0, 0.031, 0.04], b => trigger(b, 'metal', 0.024)); triggerGuard(g, 0.077, 0.006, 0.0325, 0.0285, { w: 0.0125, h: 0.0028 }); g.use('metal').box(0, 0.029, 0.07, 0.02, 0.0045, 0.155, 0.0012);
     if (p.magazine === 1) g.plate([[0.078, 0.008, 0.003], [0.142, 0.017, 0.003], [0.148, 0.032], [0.074, 0.032]], 0.025, { bevel: 0.0018 }); if (p.magazine === 2) mount({ id: 'mag', label: 'Magazine', kind: 'mag', pos: [0, 0.0265, 0.112], host: { w: 0.0225, d: 0.07, lean: 0, curve: 0 } });
     if (p.handguard) { // bands and nose cap

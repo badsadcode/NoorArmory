@@ -9,17 +9,17 @@ import { paint, preparePaint, type Texel } from './paint';
 import { unwrap, type Unwrapped } from './unwrap';
 
 /** the part of a Model the baker needs; plain data, so it can be posted to a worker */
-export interface BakeInput { parts: { name: string; owner: string; mesh: Mesh; world: number[] }[]; mats: Record<string, Record<string, MatInst>>; wear: number; dirt: number; seed: number; low: boolean }
+export interface BakeInput { parts: { name: string; owner: string; mesh: Mesh; world: number[] }[]; mats: Record<string, Record<string, MatInst>>; wear: number; dirt: number; rust?: number; seed: number; low: boolean; whole?: boolean }
 export interface BakedPart { name: string; owner: string; /** clear glass, drawn blended and without the atlas */ clear?: boolean; /** node space */ position: Float32Array; normal: Float32Array; uv: Float32Array; index: Uint32Array }
 export interface Baked { parts: BakedPart[]; size: number; /** RGBA, bottom row first */ color: Uint8Array; orm: Uint8Array; normal: Uint8Array; emissive: Uint8Array | null; /** texels per metre */ density: number; tris: number; verts: number }
 
-export const bakeInput = (m: { nodes: { name: string; owner: string; mesh?: Mesh; world: Matrix4 }[]; mats: BakeInput['mats']; recipe: { wear: number; dirt: number; seed: number; detail: string } }): BakeInput => ({
-  parts: m.nodes.filter(n => n.mesh?.tri.length).map(n => ({ name: n.name, owner: n.owner, mesh: n.mesh!, world: [...n.world.elements] })), mats: m.mats, wear: m.recipe.wear, dirt: m.recipe.dirt, seed: m.recipe.seed, low: m.recipe.detail === 'low',
+export const bakeInput = (m: { nodes: { name: string; owner: string; mesh?: Mesh; world: Matrix4 }[]; mats: BakeInput['mats']; far?: boolean; recipe: { wear: number; dirt: number; rust?: number; seed: number; detail: string } }): BakeInput => ({
+  parts: m.nodes.filter(n => n.mesh?.tri.length).map(n => ({ name: n.name, owner: n.owner, mesh: n.mesh!, world: [...n.world.elements] })), mats: m.mats, wear: m.recipe.wear, dirt: m.recipe.dirt, rust: m.recipe.rust ?? 0, seed: m.recipe.seed, low: m.recipe.detail === 'low', whole: !!m.far,
 });
 
 export function bake(inp: BakeInput, size: number): Baked {
   const { solid, clear } = splitClear({ ...inp, parts: inp.parts.map(p => ({ ...p, mesh: cullBuried(p.mesh) })) }), pad = size >= 1024 ? 3 : size >= 512 ? 2 : 1;
-  const U = unwrap(solid, size, pad, inp.low), tex = texture(U, inp, size, pad);
+  const U = unwrap(solid, size, pad, inp.low, inp.whole), tex = texture(U, inp, size, pad);
   const parts = [...solid.map((s, i) => finish(U, i, s)), ...clear.map(plainPart)].filter(p => p.index.length);
   return { parts, size, ...tex, density: U.density, tris: parts.reduce((a, p) => a + p.index.length / 3, 0), verts: parts.reduce((a, p) => a + p.position.length / 3, 0) };
 }
@@ -70,7 +70,7 @@ function texture(U: Unwrapped, inp: BakeInput, S: number, pad: number) {
   }
   const occ = occupancy(U), cover: number[] = []; for (let i = 0; i < n; i++) if (tri[i] >= 0) cover.push(i);
   const color = new Uint8Array(n * 4), orm = new Uint8Array(n * 4), normal = new Uint8Array(n * 4), height = new Float32Array(n), aoB = new Uint8Array(n); let glow: Uint8Array | null = null;
-  const paints = U.surfaces.map(s => { const p = inp.parts[s.part], m = inp.mats[p.owner]?.[s.slot] ?? mat(s.slot === 'dark' ? 'dark' : 'steel'); return preparePaint(m, s, inp.wear, inp.dirt, inp.seed + hashText(p.owner + s.slot) % 500); });
+  const paints = U.surfaces.map(s => { const p = inp.parts[s.part], m = inp.mats[p.owner]?.[s.slot] ?? mat(s.slot === 'dark' ? 'dark' : 'steel'); return preparePaint(m, s, inp.wear, inp.dirt, inp.rust ?? 0, inp.seed + hashText(p.owner + s.slot) % 500); });
   const o: Texel = { r: 0, g: 0, b: 0, rough: 0, metal: 0, height: 0, glow: 0 }, sum = [0, 0, 0, 0, 0], N = new Float32Array(3);
   const at = (i: number) => { const t = tri[i], u = bu[i], v = bv[i], w = 1 - u - v, q = t * 9; for (let k = 0; k < 3; k++) { X[k] = U.pos[q + k] * w + U.pos[q + 3 + k] * u + U.pos[q + 6 + k] * v; N[k] = U.nrm[q + k] * w + U.nrm[q + 3 + k] * u + U.nrm[q + 6 + k] * v; } const l = Math.hypot(N[0], N[1], N[2]) || 1; N[0] /= l; N[1] /= l; N[2] /= l; return t; }, X = new Float32Array(3);
   for (const i of cover) {

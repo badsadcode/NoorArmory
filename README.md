@@ -1,7 +1,7 @@
 # NoorArmory
 
 A generator of 3D weapon models for games: handguns, long guns, knives, swords, axes and blunt weapons, polearms, bows,
-crossbows and staves, with attachments you can put on, slide along a rail, recolour and take off. Exports GLB files that
+crossbows, staves, throwables and loose ammunition, with attachments you can put on, slide along a rail, recolour and take off. Exports GLB files that
 sit in a character's hand, made to work with AvatarLab. A Bad Ideas Works tool. "NoorArmory" is a working name.
 
 Models only: the outside of the thing and how it looks. No working mechanisms, no real makers, names or logos.
@@ -28,8 +28,9 @@ npm start
 
 ## What is in it
 
-55 weapon types in 202 styles, and 72 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
-invented ones: modern sci-fi, classic sci-fi, steampunk and built from scrap. A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
+67 weapon types in 270 styles, and 72 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
+invented ones: modern sci-fi, classic sci-fi, steampunk and built from scrap. There are also grenades, a bottle with a
+rag, tools that end up as weapons, and a round, an empty case and a box for every calibre, plus loose magazines. A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
 (`.armory`) are that recipe as JSON.
 
 ## Into AvatarLab
@@ -46,6 +47,41 @@ The root node carries `extras.armory`: hold type, sockets, muzzle, second-hand p
 AvatarLab takes the colour texture and one average roughness and metalness from an imported file, so weapons look
 flatter there than here. The full textures are in the GLB for engines that use them.
 
+## For games
+
+**Worn** (Materials tab) sets wear, dirt and rust with one number, and it stays when you pick another weapon. Give a whole
+set the same number and it looks equally old.
+
+Export options besides the ones above:
+
+| Option | What you get |
+| --- | --- |
+| Keep moving parts apart | slide, bolt, trigger, hammer, cylinder, magazine... as nodes, each with `extras.noor.motion` |
+| Animations | glTF clips `Fire`, `Cycle` and `Reload`, made from the same motion data, where the weapon has them |
+| Clear glass | see-through panes; scopes are hollow, so the view from `sight_eye` goes right through |
+| Simpler versions | `<name>.lod1.glb` (up to about 2,000 triangles) and `<name>.lod2.glb` (about 700); levels that would save little are skipped |
+| Noor Interchange files | `<name>.noor.json` and `<name>.recipe.json`; the app opens the recipe again |
+
+A motion, in the space of its own node, counted from the drawn pose (metres, or radians, right-handed):
+
+```json
+{ "action": "lift", "type": "turn", "axis": [0, 0, -1], "amount": 1.05 }
+{ "action": "pull", "type": "slide", "axis": [0, 0, -1], "amount": 0.07, "after": "lift" }
+```
+
+`pivot` is given when a turn is not about the node's origin, `steps` for cylinders, `after` when another motion comes first
+(possibly of another part). `type: "stretch"` is a string whose middle moves and whose ends stay. When a part slides and turns, slide first, then turn.
+
+The root's `extras.armory` also says `mass` (kg, an estimate), `feed` (magazine, clip, single, cylinder, belt, cell, none),
+`rounds`, `calibre` (the same names as the ammunition styles) and `action`.
+
+Loose ammunition stands on its underside: origin at the bottom centre. A loose magazine has its origin at the mouth and hangs
+along -Y, like the magazines on the guns.
+
+**Where this differs from Noor Interchange 0.4:** there is no `kind` for weapons yet, so they are `prop` with the tag
+`weapon`; and the origin is the grip, not the bottom centre (`noorarmory.pivot` in the manifest says which). `extras.noor.motion`
+is our own addition. All three are proposals for the spec, not part of it.
+
 ## How it is built
 
 ```
@@ -53,9 +89,10 @@ src/core      recipe -> assemble() -> named nodes with solid meshes and mounts. 
   weapons/      one builder per weapon type; styles are sets of slider values, materials and attachments
   attachments/  the same for attachments; `fits`, `eras`, `facing` and `when` decide where they may go
   techkit.ts    armour plates, lit seams, screens and grips for the modern sci-fi weapons
+  motion.ts     how parts move; facts.ts: weight, rounds, feed; calibres.ts: sizes of the rounds
   mesh.ts       the modelling tools: plate, prism, loft, lathe, limb, sweep...
 src/bake      unwraps the model and paints colour, roughness/metal and normals with wear into one atlas
-src/export    GLB writer and export options
+src/export    GLB writer, export options, clips, simpler versions (lod.ts), manifest
 src/view      three.js stage and lighting
 src/app       the window: store, panels, 3D view, background bake
 electron      desktop shell
@@ -73,7 +110,8 @@ at low / mid / high; the heaviest one, fully fitted, to about 21,700 plus textur
 
 Checked by the tests, for every style: closed solids without holes at all three detail levels, no loose pieces
 (judged by bounding boxes, so a small gap can slip through), every attachment on every mount, all sliders at their ends (low detail),
-same recipe same result, and every style's GLB through the Khronos validator without errors, with believable size and
+same recipe same result, motions and clips, scopes one can look through, simpler versions (first style of each type), the manifest
+against a copy of the Noor schema, and every style's GLB through the Khronos validator without errors, with believable size and
 direction and something to hold at the origin.
 
 Checked by eye on 2026-12-23: ten exports, at least one per family, run through AvatarLab's own import code (commit `0d7afbe`, in a
@@ -88,4 +126,8 @@ Not checked, or known:
 - Wood grain is painted straight through the shape, so it runs across strongly curved limbs such as a crook.
 - The validator notes that tangents are left for the engine to generate. That is intended.
 - Bows are strung and still: no draw animation, and the arrow is part of the export unless you take it off.
-- Next, if wanted: FBX, LOD levels, Noor Interchange manifest.
+- Weights are estimates from shape and material, set right by hand where they looked wrong. Rounds are what such a weapon
+  usually holds, not a count of modelled rounds.
+- The app's own 3D view draws scope lenses solid; the clear ones appear in the export.
+- A cylinder or a rotary barrel ends its clip one step further on, which looks the same as the start.
+- Next, if wanted: FBX.

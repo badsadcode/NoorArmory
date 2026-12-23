@@ -11,7 +11,7 @@ import type { Vector3 } from 'three';
 const sl = { limbs: { label: 'Limbs', mat: mat('yew') }, grip: { label: 'Grip', mat: mat('leather') }, tips: { label: 'Tips and bindings', mat: mat('horn') }, string: { label: 'String', mat: mat('cord', '#cfc4a4') } };
 /** string between two points, with a bound section where the arrow sits */
 function bowString(c: BuildCtx, a: Vector3, b: Vector3, r = 0.0014) {
-  const z = a.z; c.part('string', [0, 0, z], s => { s.use('string', { pattern: 'spiral', size: 0.002, grain: 'y' }).sweep([v3(0, a.y, 0), v3(0, 0.05, 0), v3(0, -0.05, 0), v3(0, b.y, 0)], r, { seg: 6 }); s.use('tips', { pattern: 'spiral', size: 0.0016, grain: 'y' }).rod(-0.05, 0.05, r * 1.7, r * 1.7, { axis: 'y', seg: 8 }); });
+  const z = a.z; c.part('string', [0, 0, z], s => { s.use('string', { pattern: 'spiral', size: 0.002, grain: 'y' }).sweep([v3(0, a.y, 0), v3(0, 0.05, 0), v3(0, -0.05, 0), v3(0, b.y, 0)], r, { seg: 6 }); s.use('tips', { pattern: 'spiral', size: 0.0016, grain: 'y' }).rod(-0.05, 0.05, r * 1.7, r * 1.7, { axis: 'y', seg: 8 }); }, [{ action: 'draw', type: 'stretch', axis: [0, 0, -1], amount: +(0.68 + z).toFixed(4) }]); // to a full draw length of 68 cm in front of the grip
 }
 const common = (c: BuildCtx, string: number, rest: number, y = 0.052, side = 0.018) => {
   c.mount({ id: 'nock', label: 'Arrow', kind: 'nock', pos: [rest, y, string], host: { draw: -string } });
