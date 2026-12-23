@@ -52,7 +52,8 @@ class View {
   touch() { this.dirty = true; }
   /** small picture of what is on screen now, for My weapons */
   picture() {
-    if (!this.obj) return ''; const o = this.obj, bg = this.stage.scene.background, long = this.model && !['gun', 'pistol', 'bow'].includes(this.model.def.hold), pr = this.renderer.getPixelRatio(); this.stage.scene.remove(o); this.stage.scene.background = null; this.renderer.setPixelRatio(1); this.renderer.setClearColor(0, 0);
+    if (!this.obj || this.model !== get().model) return ''; // still showing the weapon before this one
+    const o = this.obj, bg = this.stage.scene.background, long = this.model && !['gun', 'pistol', 'bow'].includes(this.model.def.hold), pr = this.renderer.getPixelRatio(); this.stage.scene.remove(o); this.stage.scene.background = null; this.renderer.setPixelRatio(1); this.renderer.setClearColor(0, 0);
     snapshot(this.stage, o, 384, 240, long ? 0.35 : -0.45, 0.25, 0.94, long ? -Math.PI / 4 : 0); const c = document.createElement('canvas'); c.width = 192; c.height = 120; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(this.canvas, 0, 0, 192, 120); this.stage.scene.add(o); this.stage.scene.background = bg; this.renderer.setPixelRatio(pr); this.size(); return c.toDataURL('image/webp', 0.85);
   }
 }
