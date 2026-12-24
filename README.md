@@ -128,7 +128,10 @@ Not checked, or known:
 
 - Importing by hand through AvatarLab's import window, its realistic bodies, and its export of a character with one of
   these weapons.
-- Unity, Unreal, Godot and Blender. The files are valid glTF, but nobody has opened them there yet.
+- Unity and Unreal. In Godot 4.8 four weapons and their 208 fitting parts were imported and swapped on six chunky
+  AvatarLab characters; the weapons' own animations were not played there.
+- `npx tsx tools/choices.ts <folder>` writes every part that fits a weapon, for games where the player chooses. The app's
+  own export only writes the parts that are on it.
 - Two attachments can overlap, for example a long scope and a front sight. The app does not warn.
 - Wood grain is painted straight through the shape, so it runs across strongly curved limbs such as a crook.
 - The validator notes that tangents are left for the engine to generate. That is intended.
