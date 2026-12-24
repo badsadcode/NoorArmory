@@ -29,3 +29,4 @@ input[type=range]{appearance:none;background:none;width:100%;height:20px;margin:
 .keys{padding:4px 18px 18px;display:grid;gap:6px}.keys div{display:grid;grid-template-columns:180px 320px}.keys dt{color:var(--ac2)}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);max-width:min(640px,90vw);background:#333d45;border:1px solid #4c5862;border-radius:8px;padding:8px 8px 8px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 24px #0007;z-index:50}.toast.error{border-color:var(--err)}.toast .lnk{font-weight:600;white-space:nowrap}
 @media(max-width:1240px){.panel{width:240px}.insp{width:300px}.name{width:160px!important}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.clash{color:var(--err);flex:none}.card .clash{position:absolute;top:5px;right:5px}.list .clash{margin-left:auto}.warn{display:grid;gap:4px;padding:7px 10px;border-radius:6px;background:#ef7d6b1c;color:#f3a497;line-height:1.45}

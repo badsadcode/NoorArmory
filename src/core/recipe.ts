@@ -1,6 +1,7 @@
 /** Making recipes: from a style, by dice, and from files. */
 import { ATTACHMENTS, WEAPONS } from './catalog';
 import { assemble, fits, optionsFor, styleOf } from './assemble';
+import { bodies, bodyAt, carries, clashes, shared, SHARED } from './clash';
 import { hashText, lerp, Rng } from './rng';
 import type { AttachmentInst, Params, Recipe } from './types';
 
@@ -34,15 +35,28 @@ export function randomRecipe(seed: number, type?: string, style?: string): Recip
   }
   r.params = p; r.wear = +R.range(0.1, 0.8).toFixed(2); r.dirt = +R.range(0.05, 0.5).toFixed(2);
   // attachments: walk the mounts twice, because an attachment can bring its own mounts
-  for (let pass = 0; pass < 2; pass++) for (const m of assemble(r).mounts) {
+  const D = new Rng(hashText('clear') ^ seed); // second choices have dice of their own, so a weapon without clashes comes out as it always did
+  for (let pass = 0; pass < 2; pass++) { const now = assemble(r), there = bodies(now); for (const m of now.mounts) {
     if (m.item || r.attachments[m.path] || !R.chance(MUST.has(m.kind) ? 1 : EXTRA.has(m.kind) ? 0.1 : 0.3)) continue;
-    const list = optionsFor(m, d, r.style); if (list.length) r.attachments[m.path] = { type: R.pick(list).id, slide: +lerp(0.15, 0.85, R.next()).toFixed(2) };
-  }
-  return prune(r);
+    let list = optionsFor(m, d, r.style); if (!list.length) continue; let id = R.pick(list).id; const slide = +lerp(0.15, 0.85, R.next()).toFixed(2);
+    for (;;) {
+      const inst = { type: id, slide }, b = bodyAt(m, inst, r); if (![...there].some(([p, o]) => !carries(p, m.path) && shared(b, o) > SHARED)) { r.attachments[m.path] = inst; there.set(m.path, b); break; }
+      list = list.filter(a => a.id !== id); if (!list.length) break; id = D.pick(list).id;
+    }
+  } }
+  return apart(prune(r));
 }
 const MUST = new Set(['mag', 'mag_pistol', 'stock', 'pommel', 'nock']);
 const EXTRA = new Set(['butt', 'wrap', 'mark', 'panel', 'charm', 'sight_back', 'sight_side', 'sight_top', 'lens_front', 'mag_foot']); // one or two of these make a weapon somebody's own, six make it a Christmas tree
 
+/** Takes off what runs through something else. New proportions can push the style's own attachments into each other. */
+function apart(r: Recipe): Recipe {
+  for (let i = 0; i < 20; i++) {
+    const m = assemble(r), c = clashes(m)[0]; if (!c) break; const must = (p: string) => MUST.has(m.mounts.find(x => x.path === p)!.kind), off = must(c.b) && !must(c.a) ? c.a : c.b; // a magazine stays, the sling goes
+    for (const k of Object.keys(r.attachments)) if (k === off || k.startsWith(off + '/')) delete r.attachments[k];
+  }
+  return r;
+}
 /** throws out attachments that do not fit any more, for example after switching style */
 export function prune(r: Recipe): Recipe {
   for (let i = 0; i < 4; i++) { const lost = assemble(r).dropped; if (!lost.length) break; for (const k of lost) delete r.attachments[k]; }

@@ -18,8 +18,9 @@ export const platform = {
     return new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.armory,.json'; i.oncancel = () => ok(null); i.onchange = async () => { const f = i.files?.[0]; ok(f ? { name: f.name, path: '', bytes: new Uint8Array(await f.arrayBuffer()) } : null); }; i.click(); });
   },
   save: async (path: string | null, suggested: string, bytes: Uint8Array) => (N ? N.save(path, suggested, bytes, FILTER) : download(suggested, bytes)),
-  /** null = cancelled */
-  async exportFiles(files: OutFile[]): Promise<string | null> { if (N) { const dir = await N.folder(); return dir ? N.write(dir, files) : null; } for (const f of files) download(f.path.split('/').pop()!, f.bytes); return files[0]?.path ?? null; },
+  /** where to export to; null = cancelled. A browser has no folders and saves downloads instead. */
+  folder: async (): Promise<string | null> => (N ? N.folder() : ''),
+  async exportFiles(dir: string, files: OutFile[]): Promise<string | null> { if (N) return N.write(dir, files); for (const f of files) download(f.path.split('/').pop()!, f.bytes); return files[0]?.path ?? null; },
   reveal(path: string) { N?.reveal(path); },
   get: async (key: string) => { if (N) return N.get(key); try { return localStorage.getItem('armory-' + key); } catch { return null; } },
   set: async (key: string, value: string) => { if (N) return N.set(key, value); try { localStorage.setItem('armory-' + key, value); } catch { /* the browser refuses storage: nothing is remembered */ } },

@@ -78,7 +78,7 @@ export function assembleAttachment(type: string, inst: AttachmentInst, host: Rec
   a.build({
     g, p: attachmentParams(a, inst), host, style: '', rng: new Rng(hashText(a.id) ^ look.seed),
     part(name, pivot, fn, motion) { const b = new Builder(look.detail, glass); fn(b); add(name, vecMatrix(pivot), 'part', b.mesh); },
-    mount(m) { const w = vecMatrix(m.pos, m.rot); add('mount_' + m.id, w, 'mount'); mounts.push({ ...m, path: m.id, owner: '', world: w }); },
+    mount(m) { for (const q of m.kind === 'sling' && m.host?.charm !== 0 ? [m, charmMount(m.pos, 0.004, 0.007, m.pos[0] > 0.005 ? 1 : 0)] : [m]) { const w = vecMatrix(q.pos, q.rot); add('mount_' + q.id, w, 'mount'); mounts.push({ ...q, path: q.id, owner: '', world: w }); } }, // the same mounts as in assemble()
     anchor(id, pos, rot) { add(id, vecMatrix(pos, rot), 'anchor'); },
   });
   nodes[0].mesh = g.mesh;

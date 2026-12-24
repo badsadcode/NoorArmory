@@ -99,7 +99,8 @@ src/core      recipe -> assemble() -> named nodes with solid meshes and mounts. 
   motion.ts     how parts move; facts.ts: weight, rounds, feed; calibres.ts: sizes of the rounds
   mesh.ts       the modelling tools: plate, prism, loft, lathe, limb, sweep...
 src/bake      unwraps the model and paints colour, roughness/metal and normals with wear into one atlas
-src/export    GLB writer, export options, clips, simpler versions (lod.ts), manifest
+src/export    GLB writer, export options, clips, simpler versions (lod.ts), manifest,
+              everything that fits (choices.ts)
 src/view      three.js stage and lighting
 src/app       the window: store, panels, 3D view, background bake
 electron      desktop shell
@@ -126,13 +127,17 @@ separate copy) and looked at in the hand and on the back and hips, on one blocky
 
 Not checked, or known:
 
+- **Every attachment that fits**, for games where the player customises the weapon: the bare weapon, one GLB per fitting
+  part and `<name>.choices.json`, which says what goes on which mount, where along it, and which parts run through each
+  other. A README.txt in the folder explains the fields. Big guns take about 170 parts, 70 MB and a minute or so; the
+  export can be stopped. `npx tsx tools/choices.ts <folder> rifle_modern/recon pistol/tactical` does it for several at once.
 - Importing by hand through AvatarLab's import window, its realistic bodies, and its export of a character with one of
   these weapons.
 - Unity and Unreal. In Godot 4.8 four weapons and their 208 fitting parts were imported and swapped on six chunky
   AvatarLab characters; the weapons' own animations were not played there.
-- `npx tsx tools/choices.ts <folder>` writes every part that fits a weapon, for games where the player chooses. The app's
-  own export only writes the parts that are on it.
-- Two attachments can overlap, for example a long scope and a front sight. The app does not warn.
+- The clash warning compares attachments with each other, at rest. It does not see an attachment running into the weapon
+  itself, a folded-out part, or a light that blocks the view through the iron sights.
+- `<name>.choices.json` is not part of Noor Interchange. Its manifests name it in the `noorarmory` block.
 - Wood grain is painted straight through the shape, so it runs across strongly curved limbs such as a crook.
 - The validator notes that tangents are left for the engine to generate. That is intended.
 - Bows are strung and still: no draw animation, and the arrow is part of the export unless you take it off.

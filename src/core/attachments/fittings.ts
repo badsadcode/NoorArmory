@@ -53,7 +53,7 @@ attachment({
     // rides on the right side of the bow; arrows stand upright, heads up in the hood
     const n = Math.round(p.arrows), z = (i: number) => 0.03 + (i - (n - 1) / 2) * 0.017, x = -0.034; g.use('body');
     g.at({ x, y: 0.24, z: 0.03 }, () => g.loft([{ t: -0.03, w: 0.038, h: 0.026 + n * 0.017, e: 3 }, { t: 0.02, w: 0.04, h: 0.03 + n * 0.017, e: 3 }, { t: 0.055, w: 0.03, h: 0.02 + n * 0.016, e: 2.6 }], { axis: 'y', round: 0.006 }));
-    g.box(x, -0.2, 0.03, 0.016, 0.014, 0.014 + n * 0.017, 0.003); for (const y of [0.13, -0.13]) { g.box(x / 2 + 0.002, y, 0.012, Math.abs(x) + 0.006, 0.012, 0.012, 0.0015); } g.box(x + 0.004, 0.01, 0.012, 0.007, 0.42, 0.012, 0.0015);
+    g.box(x, -0.2, 0.03, 0.016, 0.014, 0.014 + n * 0.017, 0.003); for (const y of [0.165, -0.13] /* clear of the bow sight */) { g.box(x / 2 + 0.002, y, 0.012, Math.abs(x) + 0.006, 0.012, 0.012, 0.0015); } g.box(x + 0.004, 0.01, 0.012, 0.007, 0.42, 0.012, 0.0015);
     for (let i = 0; i < n; i++) g.at({ x, y: 0.225, z: z(i), rx: 90 }, () => { g.use('shaft', { grain: 'y' }).rod(0, 0.6, 0.0038); vanes(g, 0.49, 0.07, 0.0125, 3, 0.0038, true); }); // rx 90 turns +Z down
   },
 });

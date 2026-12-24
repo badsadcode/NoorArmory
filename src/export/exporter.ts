@@ -8,6 +8,7 @@ import { weaponFacts } from '../core/facts';
 import { motionOf } from '../core/motion';
 import type { Model, Recipe } from '../core/types';
 import { bake, bakeInput, type Baked, type BakeInput } from '../bake/bake';
+import { CHOICES_README, planChoices } from './choices';
 import { makeClips } from './clips';
 import { writeGLB, type GlbClip, type GlbMesh, type GlbNode } from './glb';
 import { LEVELS, lodModel, NEAR } from './lod';
@@ -20,13 +21,14 @@ export interface ExportOptions {
   /** one file, everything in one mesh with one material and one atlas: what AvatarLab and most importers like best */ complete: boolean;
   /** the complete file keeps moving parts and attachments as separate nodes, all on the same atlas */ parts: boolean;
   /** weapon without attachments plus one file per attachment */ kit: boolean;
+  /** bare weapon, every part that fits it, and a list of what goes where (choices.ts) */ choices: boolean;
   /** thin see-through panes as a second, blended material; otherwise they are left out. Scopes are then hollow, so one can look through them */ glass: boolean;
   /** simpler versions of the complete file for a distance: <name>.lod1.glb, <name>.lod2.glb */ lods: boolean;
   /** Fire, Cycle and Reload as animations; only with `parts` */ clips: boolean;
   /** <name>.noor.json and <name>.recipe.json (Noor Interchange) */ manifest: boolean;
   /** time stamp in the manifest; default: now */ created?: string;
 }
-export const DEFAULT_EXPORT: ExportOptions = { name: '', texture: 2048, complete: true, parts: false, kit: false, glass: false, lods: false, clips: false, manifest: true };
+export const DEFAULT_EXPORT: ExportOptions = { name: '', texture: 2048, complete: true, parts: false, kit: false, choices: false, glass: false, lods: false, clips: false, manifest: true };
 export type Baker = (i: BakeInput, size: number) => Promise<Baked> | Baked;
 export const safeName = (s: string) => s.normalize('NFKD').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'weapon';
 
@@ -68,13 +70,14 @@ const mountExtras = (m: Model, node: string) => { const x = m.mounts.find(q => '
 
 export async function exportFiles(r: Recipe, opt: ExportOptions, run: Baker = bake, step: (label: string, done: number) => void = () => {}): Promise<OutFile[]> {
   const name = safeName(opt.name || r.name), files: OutFile[] = [], glass = { glass: opt.glass }, m = assemble(r, glass), kit = opt.kit ? m.mounts.filter(x => x.item && ATTACHMENTS[x.item.type]) : [], created = opt.created ?? new Date().toISOString();
-  const total = (opt.complete ? 1 : 0) + (opt.complete && opt.lods ? LEVELS.length : 0) + (opt.kit ? 1 + kit.length : 0); let done = 0;
+  if (opt.choices) { step('Working out what fits', 0); await new Promise(ok => setTimeout(ok, 30)); } const plan = opt.choices ? planChoices(r) : null; // the pause lets the window draw the label
+  const total = (opt.complete ? 1 : 0) + (opt.complete && opt.lods ? LEVELS.length : 0) + (opt.kit ? 1 + kit.length : 0) + (plan ? 1 + plan.files.length : 0); let done = 0;
   type Extra = { merge?: boolean; clips?: GlbClip[]; noor?: Record<string, unknown> };
   /** bakes one model and adds it as a file */
   const emit = async (path: string, model: Model, node: string, tex: number, x: Extra = {}) => {
-    step(path, done++ / total); const b = await run(bakeInput(model), tex), extras = { ...(model.def ? { armory: weaponInfo(model, b) } : {}), ...(x.noor ? { noor: { v: 1, ...x.noor } } : {}) };
-    const bytes = writeGLB(node, glbNodes(model, b, node, { merge: x.merge ?? !opt.parts, glass: opt.glass, extras: Object.keys(extras).length ? extras : undefined }), await textures(b), x.clips); files.push({ path, bytes });
-    const { lo, hi } = bounds(model, b); return { bytes, bounds: { min: lo, max: hi }, triangles: b.parts.reduce((a, p) => a + (p.clear && !opt.glass ? 0 : p.index.length / 3), 0) };
+    step(path, done++ / total); const b = await run(bakeInput(model), tex), extras: { armory?: ReturnType<typeof weaponInfo>; noor?: object } = { ...(model.def ? { armory: weaponInfo(model, b) } : {}), ...(x.noor ? { noor: { v: 1, ...x.noor } } : {}) };
+    const bytes = writeGLB(node, glbNodes(model, b, node, { merge: x.merge ?? !opt.parts, glass: opt.glass, extras: Object.keys(extras).length ? { ...extras } : undefined }), await textures(b), x.clips); files.push({ path, bytes });
+    const { lo, hi } = bounds(model, b); return { info: extras.armory, bytes, bounds: { min: lo, max: hi }, triangles: b.parts.reduce((a, p) => a + (p.clear && !opt.glass ? 0 : p.index.length / 3), 0) };
   };
   const style = styleOf(m.def, r.style), tags = [...new Set(['weapon', m.def.family.toLowerCase(), style.era, r.type, ...m.def.tags.split(' ')])], recipe = recipeBytes(r), key = `${r.type}/${r.style}/${r.seed}/${name}`;
   const papers = async (dir: string, p: Pick<Papers, 'name' | 'key' | 'files' | 'bounds' | 'lods' | 'tags' | 'pivot' | 'info'>, recipeFile: string) => { files.push({ path: `${dir}${p.name}.noor.json`, bytes: await manifestBytes({ ...p, files: [...p.files, { path: recipeFile, bytes: recipe, role: 'recipe' }], recipe: r, recipeFile, created }) }); };
@@ -92,16 +95,27 @@ export async function exportFiles(r: Recipe, opt: ExportOptions, run: Baker = ba
     if (lods.length > 1) { lods[0].max_distance = +(NEAR * len).toFixed(2); delete lods.at(-1)!.max_distance; }
     if (opt.manifest) { files.push({ path: name + '.recipe.json', bytes: recipe }); await papers('', { name, key, files: mine, bounds: main.bounds, lods, tags, pivot: pivotOf(r.type), info: { ...info, ...(clips?.length ? { clips: clips.map(c => c.name) } : {}) } }, name + '.recipe.json'); }
   }
+  const recipeFile = name + '.recipe.json', bareInfo = (b: Model) => ({ type: r.type, style: r.style, ...weaponFacts(b) });
+  /** the papers of one file in a folder with several */
+  const one = async (dir: string, f: string, x: Awaited<ReturnType<typeof emit>>, pivot: Papers['pivot'], more: Record<string, unknown>, tag: string[]) => { if (opt.manifest) await papers(dir, { name: f, key: `${key}/${f}`, files: [{ path: f + '.glb', bytes: x.bytes, role: 'model' }], bounds: x.bounds, lods: [{ level: 0, triangles: x.triangles }], tags: tag, pivot, info: more }, recipeFile); };
   if (opt.kit) {
-    const dir = name + '_kit/', recipeFile = name + '.recipe.json', bareModel = assemble(r, { bare: true, ...glass }), bare = await emit(`${dir}${name}_bare.glb`, bareModel, name, opt.texture);
-    const one = async (f: string, x: Awaited<ReturnType<typeof emit>>, pivot: Papers['pivot'], more: Record<string, unknown>, tag: string[]) => { if (opt.manifest) await papers(dir, { name: f, key: `${key}/${f}`, files: [{ path: f + '.glb', bytes: x.bytes, role: 'model' }], bounds: x.bounds, lods: [{ level: 0, triangles: x.triangles }], tags: tag, pivot, info: more }, recipeFile); };
-    if (opt.manifest) files.push({ path: dir + recipeFile, bytes: recipe }); await one(name + '_bare', bare, pivotOf(r.type), { type: r.type, style: r.style, ...weaponFacts(bareModel) }, tags);
+    const dir = name + '_kit/', bareModel = assemble(r, { bare: true, ...glass }), bare = await emit(`${dir}${name}_bare.glb`, bareModel, name, opt.texture);
+    if (opt.manifest) files.push({ path: dir + recipeFile, bytes: recipe }); await one(dir, name + '_bare', bare, pivotOf(r.type), bareInfo(bareModel), tags);
     const used = new Set<string>(); // the same attachment may sit on two mounts
     for (const x of kit) {
       let f = safeName(x.path.replace(/\//g, '_') + '_' + x.item!.type); while (used.has(f)) f += '_2'; used.add(f);
-      const a = await emit(`${dir}${f}.glb`, assembleAttachment(x.item!.type, x.item!, x.host ?? {}, r, opt.glass), f, Math.min(1024, opt.texture)); await one(f, a, 'mount', { attachment: x.item!.type, mount: 'mount_' + x.path.replace(/\//g, '_') }, ['weapon attachment', ATTACHMENTS[x.item!.type].group.toLowerCase(), x.item!.type]);
+      const a = await emit(`${dir}${f}.glb`, assembleAttachment(x.item!.type, x.item!, x.host ?? {}, r, opt.glass), f, Math.min(1024, opt.texture)); await one(dir, f, a, 'mount', { attachment: x.item!.type, mount: 'mount_' + x.path.replace(/\//g, '_') }, ['weapon attachment', ATTACHMENTS[x.item!.type].group.toLowerCase(), x.item!.type]);
     }
     files.push({ path: `${name}_kit/README.txt`, bytes: new TextEncoder().encode(`Put each attachment on the node of the weapon it belongs to, without moving or turning it.\n\n${kit.map(x => { const nm = 'mount_' + x.path.replace(/\//g, '_'), a = m.nodes.find(n => n.name === 'attachment_' + x.path.replace(/\//g, '_')); return `${nm}: ${ATTACHMENTS[x.item!.type].label}, ${((a?.matrix.elements[14] ?? 0) * 1000).toFixed(0)} mm along the node's +Z`; }).join('\n')}\n`) });
+  }
+  if (plan) {
+    const dir = name + '_choices/', list = name + '.choices.json', bareModel = assemble(r, { bare: true, ...glass }), size = Math.min(opt.texture, Math.max(512, opt.texture / 4)), text = (s: string) => new TextEncoder().encode(s);
+    const bare = await emit(`${dir}${name}_bare.glb`, bareModel, name, opt.texture); if (opt.manifest) files.push({ path: dir + recipeFile, bytes: recipe }); await one(dir, name + '_bare', bare, pivotOf(r.type), { ...bareInfo(bareModel), choices: list }, tags);
+    for (const f of plan.files) {
+      const a = await emit(`${dir}${f.name}.glb`, assembleAttachment(f.type, f.inst, f.host, r, opt.glass), f.name, size); for (const p of Object.values(plan.parts)) if (p.file === f.name) p.triangles = a.triangles;
+      await one(dir, f.name, a, 'mount', { attachment: f.type }, ['weapon attachment', ATTACHMENTS[f.type].group.toLowerCase(), f.type]);
+    }
+    files.push({ path: dir + list, bytes: text(JSON.stringify({ version: 1, weapon: { name: r.name, file: name + '_bare', info: bare.info, triangles: bare.triangles, mounts: plan.mounts, loadout: plan.loadout }, parts: plan.parts, clashes: plan.clashes }, null, 1) + '\n') }, { path: dir + 'README.txt', bytes: text(CHOICES_README(name)) });
   }
   step('Done', 1); return files;
 }
