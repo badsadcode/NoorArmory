@@ -8,8 +8,8 @@ import { choice, slider, weapon } from '../registry';
 import type { Inside, MountDef, Vec } from '../types';
 
 const PLACED = { family: 'Stationary', hold: 'placed', socket: 'ground', carry: [] as never[], coarse: 3 } as const, D = Math.PI / 180;
-const stack = (x: number, z: number, r: number, len = r * 5): MountDef => ({ id: 'stack', label: 'Ground beside it', kind: 'stack', pos: [x, 0, z], host: { r, len } });
-const front = (z: number, r: number): MountDef => ({ id: 'front', label: 'Ground in front', kind: 'front', pos: [0, 0, z], host: { r } });
+const stack = (x: number, z: number, r: number, len = r * 5): MountDef => ({ id: 'ground_side', label: 'Ground beside it', kind: 'stack', pos: [x, 0, z], host: { r, len } });
+const front = (z: number, r: number): MountDef => ({ id: 'ground_front', label: 'Ground in front', kind: 'front', pos: [0, 0, z], host: { r } });
 
 // ---------------------------------------------------------------- muzzle-loading cannon
 type Ring = [number, number][];

@@ -42,3 +42,10 @@ it('projects survive saving, and damaged ones are repaired or refused', () => {
   expect(() => readRecipe('{}')).toThrow(); expect(() => readRecipe('nope')).toThrow(); expect(() => readRecipe('{"version":1,"type":"spoon"}')).toThrow();
 });
 it('changing style keeps what still fits', () => { const r = makeRecipe('rifle_modern', 'carbine'); r.attachments.left = { type: 'laser' }; expect(restyle(r, 'tan').attachments.left?.type).toBe('laser'); for (const d of Object.values(WEAPONS)) for (const s of Object.keys(d.styles)) expect(assemble(restyle(makeRecipe(d.id), s)).dropped).toEqual([]); expect(prune(r)).toBeTruthy(); });
+it('no attachment brings a mount with the name of one on the weapon: games that look nodes up by name would take the wrong one', () => {
+  const brings = new Map<string, string[]>(), bad = new Set<string>(); for (const { t, s, m } of MOUNTS) if (!m.path.includes('/')) for (const a of optionsFor(m, WEAPONS[t], s)) {
+    if (!brings.has(a.id)) { const r = makeRecipe(t, s); r.detail = 'low'; r.attachments = { [m.path]: { type: a.id, slide: 0.5 } }; brings.set(a.id, assemble(r).mounts.filter(x => x.path.startsWith(m.path + '/')).map(x => x.id)); }
+    for (const id of brings.get(a.id)!) if (MOUNTS.some(x => x.t === t && x.s === s && x.m.path === id)) bad.add(`${t}: ${a.id} brings ${id}`);
+  }
+  expect([...bad]).toEqual([]);
+});
