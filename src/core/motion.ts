@@ -9,7 +9,7 @@
 import type { Model, ModelNode, Vec } from './types';
 
 export interface Motion {
-  /** what a game would call it: pull, cock, recoil, lift, open, step, spin, remove, fold, release, draw, swing; launch and load belong to a second gun under the barrel */
+  /** what a game would call it: pull, cock, recoil, lift, open, step, spin, remove, fold, release, draw, swing, roll (wheels), kick (a whole barrel jumps back and returns), traverse and elevate (aiming); launch and load belong to a second gun under the barrel */
   action: string;
   /** `stretch`: only the middle of the part moves, its ends stay (strings) */
   type: 'slide' | 'turn' | 'stretch';
@@ -17,6 +17,8 @@ export interface Motion {
   axis: Vec;
   /** metres or radians, counted from the drawn pose */
   amount: number;
+  /** how far it goes the other way, zero or less: things that aim turn both ways */
+  min?: number;
   /** centre of a turn, when it is not the node's own origin */
   pivot?: Vec;
   /** this many equal steps make a full turn: chambers of a cylinder */
@@ -24,7 +26,7 @@ export interface Motion {
   /** do this one first; it may belong to another part, as when a handle lifts before the whole bolt slides */
   after?: string;
 }
-const X: Vec = [1, 0, 0], NX: Vec = [-1, 0, 0], Z: Vec = [0, 0, 1], NZ: Vec = [0, 0, -1], NY: Vec = [0, -1, 0];
+const X: Vec = [1, 0, 0], NX: Vec = [-1, 0, 0], Y: Vec = [0, 1, 0], Z: Vec = [0, 0, 1], NZ: Vec = [0, 0, -1], NY: Vec = [0, -1, 0];
 export const slides = (action: string, axis: Vec, amount: number, more: Partial<Motion> = {}): Motion => ({ action, type: 'slide', axis, amount, ...more });
 export const turns = (action: string, axis: Vec, amount: number, more: Partial<Motion> = {}): Motion => ({ action, type: 'turn', axis, amount, ...more });
 /** straight back, away from the muzzle */
@@ -32,6 +34,13 @@ export const recoil = (metres: number) => [slides('recoil', NZ, metres)];
 /** lift the handle, then pull it back: the part turns first and then slides */
 export const boltAction = (metres: number, angle = 1.05) => [turns('lift', NZ, angle), slides('pull', NZ, metres, { after: 'lift' })];
 export const chambers = (n: number) => [turns('step', NZ, Math.PI * 2 / n, { steps: n })];
+
+/** aiming left and right, so many degrees to either side */
+export const traverses = (each: number) => [turns('traverse', Y, each * Math.PI / 180, { min: -each * Math.PI / 180 })];
+/** aiming up and down between two angles, when the drawn pose looks up by `now` degrees */
+export const elevates = (down: number, up: number, now = 0) => [turns('elevate', NX, (up - now) * Math.PI / 180, { min: (down - now) * Math.PI / 180 })];
+export const rolls = [turns('roll', X, Math.PI * 2)];
+export const kicks = (metres: number) => [slides('kick', NZ, metres)];
 
 /** by part name, for every part whose weapon says nothing itself */
 const USUAL: Record<string, Motion[]> = {

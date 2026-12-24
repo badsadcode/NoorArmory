@@ -19,6 +19,7 @@ const PLAN: Record<string, (part: string, q: Motion, a: Action) => Track | undef
   Fire: (part, q, a) => {
     if (q.action === 'pull' && part.startsWith('trigger')) return there(0, 0.05, 0.12, 0.22);
     if (q.action === 'recoil' && SELF.has(a)) return there(0.05, 0.085, 0.09, 0.15);
+    if (q.action === 'kick') return there(0, 0.06, 0.08, SELF.has(a) ? 0.16 : 0.8);
     if (q.action === 'cock') return SELF.has(a) ? there(0.05, 0.085, 0.1, 0.15) : there(0, 0.09, 0.1, 0.13);
     if (q.action === 'step') return once(0, 0.09);
     if (q.action === 'spin' && a === 'rotary') return once(0, 0.1);
@@ -36,6 +37,7 @@ const PLAN: Record<string, (part: string, q: Motion, a: Action) => Track | undef
   },
   Reload: (part, q, a) => {
     if (q.action === 'remove' && a !== 'none') return there(0.1, 0.45, 1.1, 1.5);
+    if (q.action === 'open' && a === 'breech') return there(0, 0.35, 1.3, 1.6);
     if (q.action === 'open' && a === 'break') return part === 'latch' ? there(0, 0.1, 0.25, 0.4) : there(0.1, 0.45, 1.2, 1.55);
     return undefined;
   },

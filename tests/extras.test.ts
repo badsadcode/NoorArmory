@@ -72,7 +72,7 @@ it('clips start and end at rest and only move parts that say they can', () => {
 
 it('basic facts are there and believable', () => {
   for (const [t, s] of STYLES) {
-    const d = WEAPONS[t], f = weaponFacts(assemble(makeRecipe(t, s))), what = `${t}/${s} ${JSON.stringify(f)}`; expect(f.mass, what).toBeGreaterThan(0); expect(f.mass, what).toBeLessThan(d.family === 'Ammunition' ? 25 : 45);
+    const d = WEAPONS[t], f = weaponFacts(assemble(makeRecipe(t, s))), what = `${t}/${s} ${JSON.stringify(f)}`; expect(f.mass, what).toBeGreaterThan(0); expect(f.mass, what).toBeLessThan(d.family === 'Stationary' ? 3500 : d.family === 'Ammunition' ? 25 : 45);
     if (f.calibre) expect(CALIBRES[f.calibre], what).toBeTruthy(); if (f.rounds !== undefined) expect(Number.isInteger(f.rounds) && f.rounds >= 0 && f.rounds <= 1000, what).toBe(true);
     if (d.hold === 'gun' || d.hold === 'pistol') { expect(f.action, what).not.toBe('none'); expect(f.feed, what).not.toBe('none'); if (f.feed === 'magazine') expect(f.rounds, what).toBeGreaterThan(0); }
   }

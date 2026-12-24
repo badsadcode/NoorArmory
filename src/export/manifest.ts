@@ -4,7 +4,7 @@
  *
  * Two things differ from the letter of the spec, and both are written into every manifest instead of being kept quiet:
  * weapons have no `kind` of their own yet, so they are props with the tag "weapon", and their origin is the grip, not
- * the bottom centre, because that is where a hand takes them (`noorarmory.pivot`).
+ * the bottom centre, because that is where a hand takes them; stationary guns have it on the ground under the point they turn on, which a long trail moves away from the bottom centre (`noorarmory.pivot`).
  */
 import pkg from '../../package.json';
 import type { Recipe } from '../core/types';
@@ -25,7 +25,7 @@ export interface Papers {
   name: string; /** what makes this asset itself; stays the same when it is exported again */ key: string; recipe: Recipe; recipeFile: string;
   files: { path: string; bytes: Uint8Array; role: 'model' | 'lod' | 'recipe'; lod?: number }[];
   bounds: { min: number[]; max: number[] }; lods: { level: number; triangles: number; max_distance?: number }[];
-  tags: string[]; created: string; pivot: 'grip' | 'bottom' | 'mount'; info: Record<string, unknown>;
+  tags: string[]; created: string; pivot: 'grip' | 'bottom' | 'ground' | 'mount'; info: Record<string, unknown>;
 }
 export async function manifestBytes(p: Papers) {
   const round = (v: number[]) => v.map(x => +x.toFixed(4) + 0), files = await Promise.all(p.files.map(async f => ({ path: f.path, role: f.role, ...(f.lod ? { lod: f.lod } : {}), sha256: await sha256(f.bytes) })));

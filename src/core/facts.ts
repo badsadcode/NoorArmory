@@ -12,7 +12,7 @@ import type { MatInst, Model } from './types';
 /** `single`: loaded round by round; `clip`: a fixed magazine filled from a clip; `cell`: an energy weapon */
 export type Feed = 'magazine' | 'clip' | 'single' | 'cylinder' | 'belt' | 'cell' | 'none';
 /** what happens at a shot. `auto` and `semi` cycle by themselves; the rest is worked by hand between shots, or not at all */
-export type Action = 'auto' | 'semi' | 'bolt' | 'lever' | 'pump' | 'break' | 'revolver' | 'muzzle' | 'rotary' | 'energy' | 'launcher' | 'string' | 'none';
+export type Action = 'auto' | 'semi' | 'bolt' | 'lever' | 'pump' | 'break' | 'revolver' | 'muzzle' | 'rotary' | 'energy' | 'launcher' | 'string' | /** a shell goes in from behind */ 'breech' | 'none';
 export interface Facts { /** a gun under the barrel */ second?: Omit<Facts, 'mass' | 'second'>; /** kilograms, estimated from the shape and materials */ mass: number; feed: Feed; /** what it holds when full; left out for energy weapons, whose charge is up to the game */ rounds?: number; /** key of calibres.ts */ calibre?: string; action: Action }
 
 type Gun = { action: Action; feed: Feed; calibre?: string; rounds?: number };
@@ -46,6 +46,9 @@ const GUNS: Record<string, (p: P, style: string) => Gun> = {
   rifle_scrap: p => (p.kind === 0 ? { action: 'bolt', feed: 'magazine', calibre: 'rifle_short', rounds: 8 } : p.kind === 1 ? { action: 'auto', feed: 'magazine', calibre: 'pistol', rounds: 40 } : { action: 'launcher', feed: 'single', rounds: 1 }),
   ammo_round: (_, s) => ({ action: 'none', feed: 'none', calibre: s, rounds: 1 }), ammo_case: (_, s) => ({ action: 'none', feed: 'none', calibre: s, rounds: 0 }), ammo_box: (p, s) => ({ action: 'none', feed: 'none', calibre: s, rounds: boxCount(p, s) }),
   magazine: (p, s) => { const q = LOOSE[s]; return { action: 'none', feed: 'none', calibre: q.calibre, rounds: magazineRounds(q.item, looseParams(p, s), q.calibre, q.base) }; },
+  cannon: () => ({ action: 'muzzle', feed: 'single', rounds: 1 }), mortar: () => ({ action: 'muzzle', feed: 'single', rounds: 1 }), gun_field: () => ({ action: 'breech', feed: 'single', rounds: 1 }), ballista: () => ({ action: 'string', feed: 'single', rounds: 1 }),
+  gun_heavy: () => ({ action: 'auto', feed: 'belt', calibre: 'rifle_heavy', rounds: 100 }), gatling: () => ({ action: 'rotary', feed: 'magazine', calibre: 'rifle', rounds: 40 }), gun_flak: p => ({ action: 'auto', feed: 'magazine', rounds: 20 * [1, 2, 4][p.barrels] }),
+  turret: p => [{ action: 'auto', feed: 'belt', calibre: 'rifle', rounds: 500 }, { action: 'rotary', feed: 'belt', calibre: 'rifle', rounds: 1000 }, cell, { action: 'launcher', feed: 'single', rounds: 8 }][p.weapon] as Gun,
   crossbow: () => ({ action: 'string', feed: 'single', rounds: 1 }), bow: () => ({ action: 'string', feed: 'single', rounds: 1 }), bow_modern: () => ({ action: 'string', feed: 'single', rounds: 1 }),
 };
 /** rounds in a magazine attachment. `base` is what the weapon's own flush pistol magazine holds. */
@@ -66,6 +69,9 @@ const KG: Record<string, number> = {
   rifle_modern: 3.4, rifle_stamped: 3.9, rifle_bullpup: 3.7, rifle_battle: 4.4, rifle_heavy: 13.2, smg: 2.9, smg_compact: 2.2, machinegun: 9.5, rotary: 32, launcher_grenade: 2.8, launcher_rocket: 9.2, launcher_missile: 11, pistol_scrap: 1.4, rifle_scrap: 4.2,
   pistol_tactical: 1.1, smg_tactical: 2.6, rifle_advanced: 3.6, rifle_sleek: 3.4, rifle_magnetic: 6.8, shotgun_breacher: 3.9, gun_squad: 8.8, cannon_fusion: 14, blaster: 0.95, raygun: 1.0, rifle_pulse: 3.8, rifle_beam: 4.1, rifle_rail: 5.6, cannon_energy: 13, rifle_alien: 4.4, pistol_aether: 1.5, rifle_aether: 5.2,
   bow: 0.75, bow_modern: 1.7, crossbow: 3.2, sword: 1.25, sabre: 1.1, sword_energy: 1.3, knife: 0.24, knife_vibro: 0.38, axe: 1.5, blunt: 1.3, baton_shock: 0.75, polearm: 2.1, staff: 1.4,
+  cannon: 850, 'cannon:naval': 1500, 'cannon:carronade': 620, 'cannon:rifled': 780, 'cannon:bombard': 1300, 'cannon:swivel': 95, mortar: 620, 'mortar:infantry': 48, 'mortar:modern': 42,
+  gun_field: 1140, 'gun_field:antitank': 1100, 'gun_field:mountain': 540, 'gun_field:howitzer': 2300, gun_heavy: 62, 'gun_heavy:water': 58, 'gun_heavy:pedestal': 95, 'gun_heavy:wheeled': 70, 'gun_heavy:deck': 105, gatling: 260, 'gatling:tripod': 95, 'gatling:airship': 110,
+  gun_flak: 480, 'gun_flak:twin': 780, 'gun_flak:quad': 1500, 'gun_flak:deck': 520, turret: 85, ballista: 95, 'ballista:siege': 320, 'ballista:monster': 540,
   'pistol:steel': 1.1, 'launcher_grenade:drum': 5.6, 'launcher_rocket:tube': 3.4, 'launcher_rocket:quad': 12, 'raygun:chrome': 1.2, 'blaster:smuggler': 1.15, 'rifle_heavy:wartime': 17, 'rifle_alien:relic': 5.6, 'axe:fire': 2.4, 'blunt:sledge': 4.6,
 };
 /** kilograms per litre, by look of the surface; only compared with each other or used for solid things */

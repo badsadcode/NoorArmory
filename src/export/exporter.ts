@@ -1,7 +1,7 @@
 /** Turns a recipe into files. */
 import { Matrix4 } from 'three';
 import { assemble, assembleAttachment } from '../core/assemble';
-import { ATTACHMENTS } from '../core/catalog';
+import { ATTACHMENTS, WEAPONS } from '../core/catalog';
 import { carryPose } from '../core/carry';
 import { styleOf } from '../core/assemble';
 import { weaponFacts } from '../core/facts';
@@ -19,7 +19,7 @@ export interface OutFile { path: string; bytes: Uint8Array }
 export interface ExportOptions {
   name: string; texture: 512 | 1024 | 2048 | 4096;
   /** one file, everything in one mesh with one material and one atlas: what AvatarLab and most importers like best */ complete: boolean;
-  /** the complete file keeps moving parts and attachments as separate nodes, all on the same atlas */ parts: boolean;
+  /** the complete file keeps moving parts and attachments as separate nodes, all on the same atlas. Stationary guns always do */ parts: boolean;
   /** weapon without attachments plus one file per attachment */ kit: boolean;
   /** bare weapon, every part that fits it, and a list of what goes where (choices.ts) */ choices: boolean;
   /** thin see-through panes as a second, blended material; otherwise they are left out. Scopes are then hollow, so one can look through them */ glass: boolean;
@@ -38,8 +38,8 @@ export function weaponInfo(m: Model, b: Baked) {
   const second = find('hand_l_grip').pop(), muzzle = find('muzzle_point').pop(), P = (n?: (typeof w)[number]) => (n ? [n.world.elements[12], n.world.elements[13], n.world.elements[14]].map(x => +x.toFixed(4)) : undefined);
   return { type: m.recipe.type, style: m.recipe.style, seed: m.recipe.seed, hold: holdOf(m), socket: m.def.socket, secondHand: P(second), muzzle: P(muzzle), ...(find('second_muzzle').length ? { secondMuzzle: P(find('second_muzzle').pop()) } : {}), carry: Object.fromEntries(m.def.carry.map(s => [s, carryPose(s, m.def.hold, len)])), ...weaponFacts(m) };
 }
-/** where the origin is: loose ammunition stands on its underside, a magazine hangs from its mouth, everything else sits in the hand */
-export const pivotOf = (type: string): Papers['pivot'] => (type.startsWith('ammo_') ? 'bottom' : type === 'magazine' ? 'mount' : 'grip');
+/** where the origin is: loose ammunition stands on its underside, a magazine hangs from its mouth, stationary guns stand on the ground, everything else sits in the hand */
+export const pivotOf = (type: string): Papers['pivot'] => (WEAPONS[type]?.hold === 'placed' ? 'ground' : type.startsWith('ammo_') ? 'bottom' : type === 'magazine' ? 'mount' : 'grip');
 /** long grips are for two hands */
 export const holdOf = (m: Model) => (m.def.hold === 'one' && m.nodes.some(n => n.name === 'hand_l_grip') ? 'two' : m.def.hold);
 export function bounds(m: Model, b: Baked) {
@@ -72,11 +72,12 @@ export async function exportFiles(r: Recipe, opt: ExportOptions, run: Baker = ba
   const name = safeName(opt.name || r.name), files: OutFile[] = [], glass = { glass: opt.glass }, m = assemble(r, glass), kit = opt.kit ? m.mounts.filter(x => x.item && ATTACHMENTS[x.item.type]) : [], created = opt.created ?? new Date().toISOString();
   if (opt.choices) { step('Working out what fits', 0); await new Promise(ok => setTimeout(ok, 30)); } const plan = opt.choices ? planChoices(r) : null; // the pause lets the window draw the label
   const total = (opt.complete ? 1 : 0) + (opt.complete && opt.lods ? LEVELS.length : 0) + (opt.kit ? 1 + kit.length : 0) + (plan ? 1 + plan.files.length : 0); let done = 0;
+  const split = opt.parts || m.def.hold === 'placed'; // in one piece, a stationary gun could not aim
   type Extra = { merge?: boolean; clips?: GlbClip[]; noor?: Record<string, unknown> };
   /** bakes one model and adds it as a file */
   const emit = async (path: string, model: Model, node: string, tex: number, x: Extra = {}) => {
     step(path, done++ / total); const b = await run(bakeInput(model), tex), extras: { armory?: ReturnType<typeof weaponInfo>; noor?: object } = { ...(model.def ? { armory: weaponInfo(model, b) } : {}), ...(x.noor ? { noor: { v: 1, ...x.noor } } : {}) };
-    const bytes = writeGLB(node, glbNodes(model, b, node, { merge: x.merge ?? !opt.parts, glass: opt.glass, extras: Object.keys(extras).length ? { ...extras } : undefined }), await textures(b), x.clips); files.push({ path, bytes });
+    const bytes = writeGLB(node, glbNodes(model, b, node, { merge: x.merge ?? !(split && model.def), glass: opt.glass, extras: Object.keys(extras).length ? { ...extras } : undefined }), await textures(b), x.clips); files.push({ path, bytes });
     const { lo, hi } = bounds(model, b); return { info: extras.armory, bytes, bounds: { min: lo, max: hi }, triangles: b.parts.reduce((a, p) => a + (p.clear && !opt.glass ? 0 : p.index.length / 3), 0) };
   };
   const style = styleOf(m.def, r.style), tags = [...new Set(['weapon', m.def.family.toLowerCase(), style.era, r.type, ...m.def.tags.split(' ')])], recipe = recipeBytes(r), key = `${r.type}/${r.style}/${r.seed}/${name}`;
@@ -85,11 +86,11 @@ export async function exportFiles(r: Recipe, opt: ExportOptions, run: Baker = ba
 
   if (opt.complete) {
     const size = (b: { min: number[]; max: number[] }) => Math.max(...b.max.map((h, i) => h - b.min[i]));
-    const clips = opt.parts && opt.clips ? makeClips(m, info.action) : undefined, main = await emit(name + '.glb', m, name, opt.texture, { clips }), len = size(main.bounds);
+    const clips = split && opt.clips ? makeClips(m, info.action) : undefined, main = await emit(name + '.glb', m, name, opt.texture, { clips }), len = size(main.bounds);
     const mine: Papers['files'] = [{ path: name + '.glb', bytes: main.bytes, role: 'model' }], lods: Papers['lods'] = [{ level: 0, triangles: main.triangles }];
     if (opt.lods) for (const l of LEVELS) {
       if (l.triangles > lods.at(-1)!.triangles * 0.75) { done++; continue; } // already as simple as that
-      const far = l.far ? +(l.far * len).toFixed(2) : 0, level = lods.length, path = `${name}.lod${level}.glb`, x = await emit(path, lodModel(r, l), name, Math.min(l.texture, opt.texture), { merge: true, noor: { lod: level, ...(far ? { max_distance: far } : {}) } });
+      const far = l.far ? +(l.far * len).toFixed(2) : 0, level = lods.length, path = `${name}.lod${level}.glb`, x = await emit(path, lodModel(r, l), name, Math.min(l.texture, opt.texture), { merge: m.def.hold !== 'placed', noor: { lod: level, ...(far ? { max_distance: far } : {}) } });
       mine.push({ path, bytes: x.bytes, role: 'lod', lod: level }); lods.push({ level, triangles: x.triangles, ...(far ? { max_distance: far } : {}) });
     }
     if (lods.length > 1) { lods[0].max_distance = +(NEAR * len).toFixed(2); delete lods.at(-1)!.max_distance; }

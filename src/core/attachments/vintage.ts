@@ -37,8 +37,8 @@ attachment({
   build({ g, p, host, part, anchor }) {
     const H = p.height, e = 0.03 + (H - 0.044) * p.set, lean = host.lean ?? 0; g.use('metal').plate([[-0.03, -0.004], [0.028, -0.004], [0.028, 0.0018, 0.001], [-0.03, 0.0018, 0.001]], 0.0125, { bevel: 0.0006 }); g.both(() => g.box(0.0048, 0.004, 0, 0.0026, 0.0085, 0.012, 0.0008)); g.at({ y: 0.0055, ry: 90 }, () => g.rod(-0.0072, 0.0072, 0.0018)); for (const z of [-0.022, 0.021]) g.rod(0.001, 0.0027, 0.003, 0.003, { axis: 'y' });
     part('staff', [0, 0.0055, 0], b => b.at({ rx: p.state ? -84 : lean }, () => { // stands upright although the wrist slopes
-      b.use('metal').box(0, 0.004, 0, 0.0064, 0.011, 0.0052, 0.0008); b.both(() => b.box(0.0052, H / 2 + 0.003, 0, 0.0022, H - 0.006, 0.0034, 0.0005)); b.box(0, 0.0085, 0, 0.0126, 0.004, 0.0036, 0.0005); b.box(0, H, 0, 0.0126, 0.004, 0.0036, 0.0008); b.rod(H, H + 0.0055, 0.0032, 0.0032, { axis: 'y' }); b.rod(0.009, H, 0.0009, 0.0009, { axis: 'y' });
-      b.box(0, e, 0, 0.0142, 0.0075, 0.0046, 0.0006); b.use('disc').at({ y: e, z: -0.0035 }, () => b.lathe([[0.0014, -0.0022], [0.0085, -0.0022], [0.0092, -0.0014], [0.0092, 0.0006], [0.005, 0.002], [0.0014, 0.002]], { ring: true }));
+      b.use('metal').box(0, 0.004, 0, 0.0064, 0.011, 0.0052, 0.0008); b.both(() => b.box(0.0052, H / 2 + 0.003, 0, 0.0022, H - 0.006, 0.0034, 0.0005)); b.box(0, 0.0085, 0, 0.0126, 0.004, 0.0036, 0.0005); b.box(0, H, 0, 0.0126, 0.004, 0.0036, 0.0008); b.rod(H, H + 0.0055, 0.0032, 0.0032, { axis: 'y' }); b.rod(0.009, e - 0.003, 0.0009, 0.0009, { axis: 'y' }); if (H - e > 0.006) b.rod(e + 0.003, H, 0.0009, 0.0009, { axis: 'y' }); // the screw stops at the slide: nothing may stand behind the hole
+      b.both(() => b.box(0.0055, e, 0, 0.0032, 0.0075, 0.0046, 0.0006)); b.use('disc').at({ y: e, z: -0.0035 }, () => b.lathe([[0.0036, -0.0022], [0.0085, -0.0022], [0.0092, -0.0014], [0.0092, 0.0006], [0.0062, 0.0024], [0.0036, 0.0024]], { ring: true }));
     }), p.state ? [] : [turns('fold', [-1, 0, 0], 1.45)]);
     if (!p.state) { const a = lean * Math.PI / 180; anchor('sight_eye', [0, 0.0055 + e * Math.cos(a), e * Math.sin(a) - 0.05]); }
   },
@@ -69,7 +69,7 @@ attachment({
 
 // ---------------------------------------------------------------- plain muzzles. Origin: end of the barrel, on its axis
 attachment({
-  id: 'tompion', label: 'Muzzle plug', group: 'Muzzle', fits: ['muzzle_clamp'], params: [choice('shape', 'Shape', ['Turned knob', 'Flat cap']), slider('cord', 'Cord', 0, 0.12, 0.06, 'mm')], slots: { plug: { label: 'Plug', mat: mat('brass') }, cord: { label: 'Cord', mat: mat('cord', '#7a2a22') } },
+  id: 'tompion', label: 'Muzzle plug', group: 'Muzzle', fits: ['muzzle_clamp', 'cannon_muzzle'], params: [choice('shape', 'Shape', ['Turned knob', 'Flat cap']), slider('cord', 'Cord', 0, 0.12, 0.06, 'mm')], slots: { plug: { label: 'Plug', mat: mat('brass') }, cord: { label: 'Cord', mat: mat('cord', '#7a2a22') } },
   build({ g, p, host }) {
     const r = host.r, b = host.bore; g.use('plug').lathe(p.shape ? [[0, -0.016], [b * 0.97, -0.016], [b * 0.97, 0], [r * 1.06, 0], [r * 1.06, 0.005], [r * 0.96, 0.0062], [0, 0.0062]] : [[0, -0.016], [b * 0.97, -0.016], [b * 0.97, 0], [r * 1.04, 0], [r * 1.04, 0.003], [r * 0.5, 0.0052], [r * 0.42, 0.0085], [r * 0.72, 0.0125], [r * 0.74, 0.0155], [r * 0.4, 0.0195], [0, 0.0202]]);
     if (p.cord > 0.01) { const z = p.shape ? 0.0035 : 0.0082, q = p.shape ? r * 1.06 : r * 0.44, L = p.cord; g.use('cord').at({ z }, () => g.torus(q + 0.0008, 0.0012)); g.sweep(spline([v3(0, -q, z), v3(0.002, -q - L * 0.4, z + 0.003), v3(-0.001, -q - L, z)], g.low ? 4 : 10), 0.0012, { seg: 6 }); g.at({ y: -q - L, z }, () => g.lathe([[0, 0.003], [0.0028, 0.001], [0.0022, -0.0025], [0.0042, -0.02], [0, -0.0205]], { axis: 'y', seg: g.low ? 6 : 10 })); }

@@ -28,7 +28,7 @@ export class Builder {
   private m = new Matrix4();
   private surface = 0;
   /** `glass`: build tubes hollow with see-through lenses, for exports with clear glass; otherwise lenses are painted on solid ends, which costs fewer triangles */
-  constructor(public detail: Detail = 'mid', readonly glass = false) { this.use('metal'); }
+  constructor(public detail: Detail = 'mid', readonly glass = false, /** WeaponDef.coarse */ readonly coarse = 1) { this.use('metal'); }
 
   // ---------------------------------------------------------------- state
   /** choose the material slot for everything built from here on */
@@ -54,14 +54,15 @@ export class Builder {
   get low() { return this.detail === 'low'; }
   /** sides for a round thing of radius r */
   seg(r: number) {
+    r /= this.coarse;
     const n = r < 0.0025 ? 8 : r < 0.006 ? 12 : r < 0.013 ? 16 : r < 0.026 ? 22 : r < 0.05 ? 30 : 40;
     // High spends its extra sides on barrels and tubes, where the outline shows them; screws and rods gain nothing
     return this.detail === 'low' ? Math.max(6, Math.round(n * 0.5)) : this.detail === 'high' ? (r >= 0.007 ? Math.round(n * 1.4) : r >= 0.0025 ? 16 : n) : n;
   }
   /** how far, in metres, a finished surface may lie from the ideal one. Decides where smooth shapes get their triangles. */
-  get slack() { return { low: 0.0006, mid: 0.0003, high: 0.00015 }[this.detail]; }
+  get slack() { return { low: 0.0006, mid: 0.0003, high: 0.00015 }[this.detail] * this.coarse; }
   /** a chamfer on something this small is never seen */
-  private tiny(size: number) { return size < { low: 0.03, mid: 0.012, high: 0.007 }[this.detail]; }
+  private tiny(size: number) { return size < { low: 0.03, mid: 0.012, high: 0.007 }[this.detail] * this.coarse; }
 
   // ---------------------------------------------------------------- raw geometry
   private vert(p: Vector3) { const q = p.clone().applyMatrix4(this.m); return this.mesh.pos.push(q.x, q.y, q.z) / 3 - 1; }

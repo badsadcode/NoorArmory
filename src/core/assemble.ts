@@ -4,7 +4,7 @@ import { ATTACHMENTS, WEAPONS } from './catalog';
 import { Builder, vecMatrix, type Mesh } from './mesh';
 import { clamp, hashText, lerp, Rng } from './rng';
 import { charmMount } from './sleeve';
-import type { AttachmentDef, AttachmentInst, BuildCtx, Era, MatInst, Model, ModelNode, MountDef, Params, Recipe, ResolvedMount, StyleDef, WeaponDef } from './types';
+import type { AttachmentDef, AttachmentInst, BuildCtx, Era, Inside, MatInst, Model, ModelNode, MountDef, Params, Recipe, ResolvedMount, StyleDef, WeaponDef } from './types';
 
 const defaults = (list: { id: string; def: number }[]): Params => Object.fromEntries(list.map(p => [p.id, p.def]));
 const clampParams = (d: { params: { id: string; min: number; max: number }[] }, p: Params) => { for (const q of d.params) p[q.id] = clamp(p[q.id], q.min, q.max); return p; };
@@ -42,17 +42,21 @@ export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
   const node = (n: Omit<ModelNode, 'world'>) => { nodes.push({ ...n, world: n.parent < 0 ? n.matrix.clone() : nodes[n.parent].world.clone().multiply(n.matrix) }); return nodes.length - 1; };
   /** builds a weapon or attachment into the node `self`, then whatever hangs on it */
   const run = (self: number, owner: string, build: (c: BuildCtx) => void, p: Params, host: Record<string, number>, seedText: string) => {
-    const g = new Builder(recipe.detail, opt.glass), mine: MountDef[] = [], prefix = owner ? owner.replace(/\//g, '_') + '_' : '';
+    const make = () => new Builder(recipe.detail, opt.glass, def.coarse), g = make(), mine: [MountDef, number][] = [], prefix = owner ? owner.replace(/\//g, '_') + '_' : '';
+    /** what a build function can add to the node `to`; a part gets the same again for itself, so parts can sit on parts */
+    const inside = (to: number): Inside => ({
+      part(name, pivot, fn, motion, rot) { const b = make(), n = node({ name: prefix + name, owner, parent: to, matrix: vecMatrix(pivot, rot), kind: 'part', motion }); fn(b, inside(n)); if (b.mesh.tri.length) nodes[n].mesh = b.mesh; else if (n === nodes.length - 1) nodes.pop(); },
+      mount(m) { mine.push([m, to]); if (m.kind === 'sling' && m.host?.charm !== 0) mine.push([charmMount(m.pos, 0.004, 0.007, m.pos[0] > 0.005 ? 1 : 0), to]); }, // whatever holds a sling can hold a charm
+      anchor(id, pos, rot) { node({ name: prefix + id, owner, parent: to, matrix: vecMatrix(pos, rot), kind: 'anchor' }); },
+    });
     build({
       g, p, host, style: recipe.style, rng: new Rng(hashText(seedText) ^ recipe.seed),
-      part(name, pivot, fn, motion) { const b = new Builder(recipe.detail, opt.glass); fn(b); if (b.mesh.tri.length) node({ name: prefix + name, owner, parent: self, matrix: vecMatrix(pivot), mesh: b.mesh, kind: 'part', motion }); },
-      mount(m) { mine.push(m); if (m.kind === 'sling' && m.host?.charm !== 0) mine.push(charmMount(m.pos, 0.004, 0.007, m.pos[0] > 0.005 ? 1 : 0)); }, // whatever holds a sling can hold a charm
-      anchor(id, pos, rot) { node({ name: prefix + id, owner, parent: self, matrix: vecMatrix(pos, rot), kind: 'anchor' }); },
+      ...inside(self),
     });
     if (g.mesh.tri.length) nodes[self].mesh = g.mesh as Mesh;
-    for (const m of mine) {
+    for (const [m, to] of mine) {
       const path = owner ? `${owner}/${m.id}` : m.id, inst = recipe.attachments[path], a = inst && ATTACHMENTS[inst.type];
-      const at = vecMatrix(m.pos, m.rot), n = node({ name: 'mount_' + path.replace(/\//g, '_'), owner, parent: self, matrix: at, kind: 'mount' });
+      const at = vecMatrix(m.pos, m.rot), n = node({ name: 'mount_' + path.replace(/\//g, '_'), owner, parent: to, matrix: at, kind: 'mount' });
       const rm: ResolvedMount = { ...m, path, owner, world: nodes[n].world }; mounts.push(rm);
       if (!inst) continue; used.add(path);
       if (!a || !fits(a, rm, def, recipe.style)) { model.dropped.push(path); continue; }
@@ -74,12 +78,15 @@ export function assemble(recipe: Recipe, opt: AssembleOptions = {}): Model {
 export function assembleAttachment(type: string, inst: AttachmentInst, host: Record<string, number>, look: Pick<Recipe, 'seed' | 'wear' | 'dirt' | 'rust' | 'detail'>, glass = false): Model {
   const a = ATTACHMENTS[type], g = new Builder(look.detail, glass), nodes: ModelNode[] = [], I = () => new Matrix4();
   nodes.push({ name: 'attachment', owner: '', parent: -1, matrix: I(), world: I(), kind: 'attachment' });
-  const mounts: ResolvedMount[] = [], add = (name: string, m: Matrix4, kind: ModelNode['kind'], mesh?: Mesh) => nodes.push({ name, owner: '', parent: 0, matrix: m, world: m.clone(), kind, mesh });
+  const mounts: ResolvedMount[] = [], add = (to: number, name: string, m: Matrix4, kind: ModelNode['kind'], motion?: ModelNode['motion']) => nodes.push({ name, owner: '', parent: to, matrix: m, world: nodes[to].world.clone().multiply(m), kind, motion }) - 1;
+  const inside = (to: number): Inside => ({ // the same as in assemble(), without other attachments
+    part(name, pivot, fn, motion, rot) { const b = new Builder(look.detail, glass), n = add(to, name, vecMatrix(pivot, rot), 'part', motion); fn(b, inside(n)); nodes[n].mesh = b.mesh; },
+    mount(m) { for (const q of m.kind === 'sling' && m.host?.charm !== 0 ? [m, charmMount(m.pos, 0.004, 0.007, m.pos[0] > 0.005 ? 1 : 0)] : [m]) { const n = add(to, 'mount_' + q.id, vecMatrix(q.pos, q.rot), 'mount'); mounts.push({ ...q, path: q.id, owner: '', world: nodes[n].world }); } },
+    anchor(id, pos, rot) { add(to, id, vecMatrix(pos, rot), 'anchor'); },
+  });
   a.build({
     g, p: attachmentParams(a, inst), host, style: '', rng: new Rng(hashText(a.id) ^ look.seed),
-    part(name, pivot, fn, motion) { const b = new Builder(look.detail, glass); fn(b); add(name, vecMatrix(pivot), 'part', b.mesh); },
-    mount(m) { for (const q of m.kind === 'sling' && m.host?.charm !== 0 ? [m, charmMount(m.pos, 0.004, 0.007, m.pos[0] > 0.005 ? 1 : 0)] : [m]) { const w = vecMatrix(q.pos, q.rot); add('mount_' + q.id, w, 'mount'); mounts.push({ ...q, path: q.id, owner: '', world: w }); } }, // the same mounts as in assemble()
-    anchor(id, pos, rot) { add(id, vecMatrix(pos, rot), 'anchor'); },
+    ...inside(0),
   });
   nodes[0].mesh = g.mesh;
   const recipe: Recipe = { version: 1, name: a.label, type: '', style: '', params: {}, mats: {}, attachments: {}, ...look };

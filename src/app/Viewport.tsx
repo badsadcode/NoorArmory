@@ -9,11 +9,11 @@ import { bakeForView } from './baker';
 import { get, set, toast, useStore } from './store';
 
 class View {
-  renderer: THREE.WebGLRenderer; stage: Stage; cam = new THREE.PerspectiveCamera(28, 1, 0.005, 60); ctl: OrbitControls; obj: THREE.Group | null = null; model: Model | null = null; box = new THREE.Box3(); shownType = '';
+  renderer: THREE.WebGLRenderer; stage: Stage; cam = new THREE.PerspectiveCamera(28, 1, 0.005, 90); ctl: OrbitControls; obj: THREE.Group | null = null; model: Model | null = null; box = new THREE.Box3(); shownType = '';
   private dirty = true; private idle = 0; private raf = 0; private backdrop: THREE.CanvasTexture | null = null; private off: (() => void)[] = []; private gone = false;
   constructor(private canvas: HTMLCanvasElement, private marks: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); this.renderer.setPixelRatio(Math.min(2, devicePixelRatio)); this.stage = new Stage(this.renderer);
-    this.ctl = new OrbitControls(this.cam, canvas); this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.12; this.ctl.minDistance = 0.08; this.ctl.maxDistance = 12; this.ctl.zoomToCursor = true; this.ctl.addEventListener('change', () => { this.dirty = true; });
+    this.ctl = new OrbitControls(this.cam, canvas); this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.12; this.ctl.minDistance = 0.08; this.ctl.maxDistance = 40; this.ctl.zoomToCursor = true; this.ctl.addEventListener('change', () => { this.dirty = true; });
     this.look(get().look); const ro = new ResizeObserver(() => this.size()); ro.observe(canvas.parentElement!); this.off.push(() => ro.disconnect()); this.size();
     let down = [0, 0]; const pd = (e: PointerEvent) => { down = [e.clientX, e.clientY]; }, pu = (e: PointerEvent) => { if (e.button === 0 && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4) this.pick(e); }; canvas.addEventListener('pointerdown', pd); canvas.addEventListener('pointerup', pu); this.off.push(() => { canvas.removeEventListener('pointerdown', pd); canvas.removeEventListener('pointerup', pu); });
     this.off.push(useStore.subscribe((s, o) => { if (s.look !== o.look) this.look(s.look); if (s.model !== o.model || s.quality !== o.quality) this.rebuild(); if (s.tab !== o.tab || s.mount !== o.mount) this.dirty = true; }));
@@ -37,7 +37,7 @@ class View {
   /** look at the whole weapon, or at one attachment */
   frame(path?: string | null) {
     const b = new THREE.Box3(); if (path) this.obj?.children.forEach(o => { if (o.userData.owner === path || o.userData.owner.startsWith(path + '/')) b.expandByObject(o); }); if (b.isEmpty()) { b.copy(this.box); path = null; } if (b.isEmpty()) return;
-    const c = b.getCenter(new THREE.Vector3()), tall = !path && !!this.model && !['gun', 'pistol'].includes(this.model.def.hold), s = b.getSize(new THREE.Vector3()), dir = path ? this.cam.position.clone().sub(this.ctl.target).normalize() : new THREE.Vector3(1, 0.26, tall ? 0.45 : -0.45).normalize();
+    const c = b.getCenter(new THREE.Vector3()), tall = !path && !!this.model && !['gun', 'pistol', 'placed'].includes(this.model.def.hold), s = b.getSize(new THREE.Vector3()), dir = path ? this.cam.position.clone().sub(this.ctl.target).normalize() : new THREE.Vector3(1, 0.26, tall ? 0.45 : -0.45).normalize();
     const t = Math.tan((this.cam.fov * Math.PI) / 360), wide = Math.hypot(s.z, s.x * 0.5), d = Math.max(s.y / 2 / t, wide / 2 / t / this.cam.aspect) * (path ? 1.9 : 1.22) + s.x / 2; this.ctl.target.copy(c); this.cam.position.copy(c).addScaledVector(dir, Math.max(d, 0.12)); this.dirty = true;
   }
   private pick(e: PointerEvent) {
@@ -53,7 +53,7 @@ class View {
   /** small picture of what is on screen now, for My weapons */
   picture() {
     if (!this.obj || this.model !== get().model) return ''; // still showing the weapon before this one
-    const o = this.obj, bg = this.stage.scene.background, long = this.model && !['gun', 'pistol', 'bow'].includes(this.model.def.hold), pr = this.renderer.getPixelRatio(); this.stage.scene.remove(o); this.stage.scene.background = null; this.renderer.setPixelRatio(1); this.renderer.setClearColor(0, 0);
+    const o = this.obj, bg = this.stage.scene.background, long = this.model && !['gun', 'pistol', 'placed', 'bow'].includes(this.model.def.hold), pr = this.renderer.getPixelRatio(); this.stage.scene.remove(o); this.stage.scene.background = null; this.renderer.setPixelRatio(1); this.renderer.setClearColor(0, 0);
     snapshot(this.stage, o, 384, 240, long ? 0.35 : -0.45, 0.25, 0.94, long ? -Math.PI / 4 : 0); const c = document.createElement('canvas'); c.width = 192; c.height = 120; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(this.canvas, 0, 0, 192, 120); this.stage.scene.add(o); this.stage.scene.background = bg; this.renderer.setPixelRatio(pr); this.size(); return c.toDataURL('image/webp', 0.85);
   }
 }

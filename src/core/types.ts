@@ -12,14 +12,14 @@ import type { Rng } from './rng';
 import type { Action, Feed } from './facts';
 
 export type Vec = [number, number, number];
-export type Family = 'Handguns' | 'Long guns' | 'Knives' | 'Swords' | 'Axes & blunt' | 'Polearms' | 'Bows' | 'Crossbows' | 'Staves' | 'Throwables' | 'Ammunition';
+export type Family = 'Handguns' | 'Long guns' | 'Knives' | 'Swords' | 'Axes & blunt' | 'Polearms' | 'Bows' | 'Crossbows' | 'Staves' | 'Throwables' | 'Stationary' | 'Ammunition';
 export type Era = 'ancient' | 'medieval' | 'gunpowder' | 'frontier' | 'wartime' | 'coldwar' | 'modern' | 'future' | 'scifi' | 'fiction';
 export const ERAS: Record<Era, string> = {
   ancient: 'Ancient', medieval: 'Medieval', gunpowder: 'Musket age', frontier: '19th century',
   wartime: 'World wars', coldwar: 'Cold War', modern: 'Modern', future: 'Modern sci-fi', scifi: 'Classic sci-fi', fiction: 'Fictional',
 };
-/** AvatarLab's words for how a character holds something */
-export type Hold = 'one' | 'two' | 'gun' | 'pistol' | 'bow';
+/** AvatarLab's words for how a character holds something; `placed`: nobody does, it stands on the ground (emplacement.ts) */
+export type Hold = 'one' | 'two' | 'gun' | 'pistol' | 'bow' | 'placed';
 export type Detail = 'low' | 'mid' | 'high';
 
 /** A surface as the user edits it. `type` is a key into MATERIALS. */
@@ -55,6 +55,7 @@ export type MountKind =
   | 'sight_back' | 'sight_side' | 'sight_top' | 'lens_front' // on a sight: right behind it, beside its tube, on its roof, on the edge of its front lens
   | 'inlay'                                      // right side of a shoulder stock (sleeve.ts)
   | 'tang' | 'barrel_top' | 'barrel_clamp' | 'muzzle_clamp' | 'grip_foot' | 'lock' | 'winch' // on weapons from before rails (oldkit.ts); lock = over a flintlock, winch = rear end of a crossbow
+  | 'cannon_muzzle' | 'shield' | 'belt' | 'tools' | 'stack' | 'front' // stationary guns (emplacement.ts): front of the mounting, left side of the receiver, side of the carriage, ground beside it, ground before it
   | 'mag_foot'                                   // under the floor plate of a magazine
   | 'bow_stab' | 'bow_sight' | 'bow_quiver' | 'bow_rest' | 'nock' | 'bolt' | 'stirrup' | 'staff_head';
 
@@ -78,10 +79,11 @@ export interface BuildCtx {
   style: string;
   host: Record<string, number>;                  // attachments: sizes of the mount; weapons: {}
   /** geometry for a separate named node with its own pivot (slide, bolt, trigger ...) so a game can animate it */
-  part(name: string, pivot: Vec, fn: (g: Builder) => void, /** how it moves; default: by its name, see motion.ts */ motion?: Motion[]): void;
+  part(name: string, pivot: Vec, fn: (g: Builder, /** parts, mounts and anchors that move along with this part, in its frame */ on: Inside) => void, /** how it moves; default: by its name, see motion.ts */ motion?: Motion[], /** drawn at this angle, degrees */ rot?: Vec): void;
   mount(m: MountDef): void;
   anchor(id: string, pos: Vec, rot?: Vec): void;
 }
+export type Inside = Pick<BuildCtx, 'part' | 'mount' | 'anchor'>;
 export interface StyleDef {
   label: string; era: Era;
   params?: Params; mats?: Record<string, MatInst>;
@@ -91,7 +93,9 @@ export interface StyleDef {
 }
 export interface WeaponDef {
   id: string; label: string; family: Family; hold: Hold;
-  socket: 'hand_r_socket' | 'hand_l_socket';
+  socket: 'hand_r_socket' | 'hand_l_socket' | 'ground';
+  /** how much bigger than something hand-held it is: curves get that much coarser, or a cannon would cost ten rifles */
+  coarse?: number;
   /** where it can be carried when not in use */
   carry: ('hip_l_socket' | 'hip_r_socket' | 'back_socket' | 'back_l_socket')[];
   tags: string;
@@ -102,7 +106,7 @@ export interface WeaponDef {
   mass?(p: Params, style: string): number;
   build(c: BuildCtx): void;
 }
-export type AttachmentGroup = 'Optics' | 'Muzzle' | 'Under barrel' | 'Lights & lasers' | 'Rails' | 'Magazines' | 'Stocks' | 'Slings' | 'Fittings' | 'Archery' | 'Energy' | 'Wraps & charms';
+export type AttachmentGroup = 'Optics' | 'Muzzle' | 'Under barrel' | 'Lights & lasers' | 'Rails' | 'Magazines' | 'Stocks' | 'Slings' | 'Fittings' | 'Archery' | 'Emplacements' | 'Energy' | 'Wraps & charms';
 export interface AttachmentDef {
   id: string; label: string; group: AttachmentGroup;
   fits: MountKind[];
