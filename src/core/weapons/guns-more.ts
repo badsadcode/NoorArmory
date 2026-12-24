@@ -1,6 +1,7 @@
 /** More guns after real kinds: bullpup, battle rifle, heavy rifle, compact SMG, box-fed shotgun, launchers, rotary gun, hand cannon, derringer. */
 import { boltHandle, barrel, frontSight, gripSet, panel, port, rail, RAIL_H, rearSight, SIDE_ROT, sideMounts, trigger, triggerGuard, vents, woodStock, sidePanel, guardCharm } from '../gunkit';
 import { mat } from '../materials';
+import { clampMount, footMount, plainMuzzle } from '../oldkit';
 import { buttMounts } from '../sleeve';
 import { type P2, spline, v3 } from '../mesh';
 import { boltAction, chambers, recoil, slides, turns } from '../motion';
@@ -60,6 +61,7 @@ weapon({
     port(g, w / 2, y + 0.0045, 0.072, 0.015, 0.074); part('bolt', [-w / 2, y + 0.002, 0.095], b => b.use('bolt').right(() => { b.sweep(spline([v3(-0.003, 0, 0), v3(0.01, 0.0, 0.001), v3(0.02, 0.003, -0.003)], b.low ? 4 : 8), 0.0046); }), recoil(0.055));
     if (p.topRail) { const t = top + RAIL_H - 0.0008; rail(g, -0.04, 0.08, t); mount({ id: 'optic', label: 'Receiver rail', kind: 'rail', pos: [0, t, 0], range: [-0.038, 0.078] }); } else { rearSight(g, -0.022, top - 0.002, 0.014); mount({ id: 'optic', label: 'Side scope mount', kind: 'side_plate', pos: [0, top, 0.03], host: { h: 0.034 } }); }
     if (p.magazine) mount({ id: 'mag', label: 'Magazine well', kind: 'mag', pos: [0, wood ? 0.024 : 0.03, 0.113], host: { w: 0.0245, d: 0.072, lean: -2, curve: 0.5 } }); mount({ id: 'bayonet', label: 'Bayonet', kind: 'bayonet', pos: [0, y - 0.012, z1 - 0.055], rot: SIDE_ROT.under, host: { r: 0.0088 } });
+    if (!p.magazine) mount(plainMuzzle(y, z1, 0.0074, 0.0039)); if (wood) clampMount(f + 0.064, z1 - 0.052, { w: 0.0185, h: 0.0185, o: y }).forEach(mount);
     if (p.magazine) mount({ id: 'muzzle', label: 'Muzzle', kind: 'muzzle', pos: [0, y, z1 - 0.0145], host: { r: 0.0074, bore: 0.0039, out: 0.0088 } }); if (!wood) mount({ id: 'under', label: 'Under the fore-end', kind: 'slot', pos: [0, y - 0.0335, 0], rot: SIDE_ROT.under, range: [z0 + 0.03, f - 0.012] });
     g.use('metal').box(0, wood ? 0.033 : y - 0.031, f - 0.035, 0.009, 0.012, 0.014, 0.0015); mount({ id: 'sling', label: 'Sling loops', kind: 'sling', pos: [0, wood ? 0.029 : y - 0.036, f - 0.035], host: { dx: 0, dy: wood ? -0.082 : -0.006, dz: (wood ? -0.24 : -0.06) - f + 0.035 } }); if (wood) g.use('metal').box(0, -0.0525, -0.24, 0.009, 0.014, 0.016, 0.0015);
     anchor('muzzle_point', [0, y, z1]); anchor('eject_point', [-w / 2, y + 0.006, 0.07]); anchor('hand_l_grip', [0, wood ? 0.036 : y - 0.034, Math.min(0.34, f - 0.05)]); anchor('sight_eye', [0, y + 0.034, -0.12]);
@@ -238,12 +240,12 @@ weapon({
   params: [slider('barrel', 'Barrels', 0.06, 0.13, 0.08, 'mm'), slider('bore', 'Barrel width', 0.9, 1.3, 1, 'x')],
   slots: { metal: { label: 'Frame', mat: mat('satin') }, barrel: { label: 'Barrels', mat: mat('satin') }, grip: { label: 'Grip', mat: mat('bone') }, small: { label: 'Small parts', mat: mat('blued') } },
   styles: { gambler: { label: "Gambler's pocket pistol", era: 'frontier' }, spy: { label: 'Backup pocket pistol', era: 'coldwar', params: { barrel: 0.085, bore: 1.15 }, mats: { metal: mat('blued'), barrel: mat('blued'), grip: mat('rubber') } } },
-  build({ g, p, part, anchor }) {
+  build({ g, p, part, mount, anchor }) {
     const r = 0.0082 * p.bore, y = 0.052, z0 = 0.022, z1 = z0 + p.barrel; g.use('metal').plate([[-0.03, 0.026, 0.006], [0.012, 0.018, 0.004], [z0 + 0.012, 0.022, 0.004], [z0 + 0.012, y - r * 2.05], [z0, y - r * 2.05], [z0, y + r * 1.9, 0.002], [-0.004, y + r * 1.9, 0.006], [-0.022, y + 0.002, 0.008]], 0.0185, { bevel: 0.0022, round: true });
     part('barrels', [0, y + r * 2, z0 + 0.004], b => { for (const s of [-1, -3]) b.at({ y: s * r }, () => barrel(b, [[-0.0035, r * 1.05], [p.barrel - 0.004, r]], 0.0054, 'barrel')); b.use('barrel').both(() => b.box(r * 0.52, -2 * r, p.barrel / 2 - 0.004, r * 0.7, r * 0.9, p.barrel - 0.004, 0.0006)); b.box(0, 0.001, p.barrel / 2 - 0.004, 0.005, 0.004, p.barrel - 0.004, 0.0006); b.use('small').box(0, 0.004, p.barrel - 0.012, 0.0022, 0.005, 0.007, 0.0005); }, [turns('open', [-1, 0, 0], 1.6)]);
     // bird's-head grip
     g.use('grip', { pattern: 'checker', size: 0.0018 }).limb(spline([v3(0, 0.034, -0.012), v3(0, 0.012, -0.017), v3(0, -0.012, -0.018), v3(0, -0.034, -0.03), v3(0, -0.044, -0.036)], g.low ? 6 : 16), t => ({ w: 0.024 + 0.004 * Math.sin(t * 3), h: 0.035 + 0.004 * Math.sin(t * 5) - 0.008 * Math.max(0, t - 0.8) * 5, e: 2.6 }), { normal: v3(0, 0, 1), seg: g.low ? 8 : 22 }); g.use('small').both(() => g.pin(0.0128, -0.006, -0.017, 0.0034)); g.pin(0.0088, 0.036, z0 - 0.006, 0.004);
     part('hammer', [0, y - 0.004, -0.016], b => b.use('small').at({ rx: -24 }, () => b.plate([[-0.006, -0.012], [0.004, -0.012], [0.005, 0.008], [-0.002, 0.018, 0.002], [-0.014, 0.021, 0.002], [-0.008, 0.01, 0.004]], 0.006, { bevel: 0.0009 }))); part('trigger', [0, 0.024, 0.016], b => b.use('small').plate([[-0.004, 0.004], [0.004, 0.004], [0.005, -0.014, 0.002], [0.0005, -0.013, 0.004]], 0.0055, { bevel: 0.0009 }));
-    anchor('muzzle_point', [0, y + r, z1]); anchor('hand_l_grip', [0.02, 0, 0.008]); anchor('sight_eye', [0, y + r * 2 + 0.008, -0.35]);
+    mount(footMount([0, -0.042, -0.035], 0.025, 0.03)); anchor('muzzle_point', [0, y + r, z1]); anchor('hand_l_grip', [0.02, 0, 0.008]); anchor('sight_eye', [0, y + r * 2 + 0.008, -0.35]);
   },
 });

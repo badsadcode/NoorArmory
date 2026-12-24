@@ -28,13 +28,17 @@ npm start
 
 ## What is in it
 
-67 weapon types in 277 styles, and 122 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
+67 weapon types in 281 styles, and 139 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
 invented ones: modern sci-fi, classic sci-fi, steampunk and built from scrap. There are also grenades, a bottle with a
 rag, tools that end up as weapons, and a round, an empty case and a box for every calibre, plus loose magazines. A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
 (`.armory`) are that recipe as JSON.
 
 Besides the usual sights, grips and muzzle parts there are second guns under the barrel, a magnifier that sits behind
 another sight, and what owners add themselves: wraps, tape, barbed wire, charms, tallies, cheek rests and spare rounds.
+Weapons from before accessory rails have places of their own: along the barrel (a full-length brass scope), clamped round
+it (lantern, torch, wire legs), on the wrist of the stock (folding peep sight), over a plain muzzle (plug, grenade cup,
+flash funnel), over a flintlock (leather cover), at the foot of a pistol grip (lanyard, shoulder stocks) and behind a
+crossbow (windlass). These mounts are in `src/core/oldkit.ts`, the parts in `src/core/attachments/vintage.ts`.
 A place only shows up where there is room for it: the magnifier needs free rail behind the sight, a second gun needs a
 long enough rail. Attachments take attachments too: scopes carry caps, sunshades, a honeycomb filter and a small sight on
 top, and magazines take a boot or a pull loop. Things that go round a stock or a haft follow its real shape (`src/core/sleeve.ts`).
@@ -97,6 +101,7 @@ src/core      recipe -> assemble() -> named nodes with solid meshes and mounts. 
   weapons/      one builder per weapon type; styles are sets of slider values, materials and attachments
   attachments/  the same for attachments; `fits`, `eras`, `facing` and `when` decide where they may go
   techkit.ts    armour plates, lit seams, screens and grips for the modern sci-fi weapons
+  oldkit.ts     mounting places on weapons without rails
   motion.ts     how parts move; facts.ts: weight, rounds, feed; calibres.ts: sizes of the rounds
   mesh.ts       the modelling tools: plate, prism, loft, lathe, limb, sweep...
 src/bake      unwraps the model and paints colour, roughness/metal and normals with wear into one atlas
@@ -133,7 +138,8 @@ Not checked, or known:
 - Unity and Unreal. In Godot 4.8 four weapons and the 441 parts that fit them were imported and swapped on six chunky
   AvatarLab characters; the weapons' own animations were not played there.
 - The clash warning compares attachments with each other, at rest. It does not see an attachment running into the weapon
-  itself, a folded-out part, or a light that blocks the view through the iron sights.
+  itself, a folded-out part, or a light that blocks the view through the iron sights. So it says nothing when a flintlock
+  is fired with its leather cover still on, or when a bayonet's handle touches a fore-end.
 - `<name>.choices.json` is not part of Noor Interchange. Its manifests name it in the `noorarmory` block.
 - Wood grain is painted straight through the shape, so it runs across strongly curved limbs such as a crook.
 - The validator notes that tangents are left for the engine to generate. That is intended.

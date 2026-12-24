@@ -4,6 +4,7 @@ import { buttMounts } from '../sleeve';
 import { spline, v3 } from '../mesh';
 import { recoil } from '../motion';
 import { choice, slider, weapon } from '../registry';
+import { clampMount } from '../oldkit';
 import { barrel, frontSight, pistolGrip, rail, RAIL_H, rearSight, SIDE_ROT, sideMounts, trigger, triggerGuard, sidePanel } from '../gunkit';
 
 weapon({
@@ -101,7 +102,7 @@ weapon({
     g.use('bolt').sphere(0, y + r + (p.shield ? 0.0068 : 0), z1 - 0.008, 0.0024); if (p.shield) g.use('barrel').box(0, y + r + 0.001, z1 - 0.008, 0.004, 0.0085, 0.009, 0.0006);
     if (p.topRail) { rail(g, -0.004, z0 - 0.006, y + 0.0148 + RAIL_H); mount({ id: 'optic', label: 'Receiver rail', kind: 'rail', pos: [0, y + 0.0148 + RAIL_H, 0], range: [-0.002, z0 - 0.008] }); }
     else mount({ id: 'optic', label: 'Receiver top', kind: 'drilled', pos: [0, y + 0.0148, 0.072], host: { len: 0.12 } });
-    mount(sidePanel(0.01725, 0.066, 0.066, 0.11, 0.032, 1)); mount({ id: 'choke', label: 'Muzzle', kind: 'choke', pos: [0, y, z1], host: { r: r * 0.95, bore: 0.0093 } }); if (style !== 'trench') mount({ id: 'left', label: 'Left side of the tube', kind: 'slot', pos: [0.0118, ty, 0], rot: SIDE_ROT.left, range: [tz - 0.03, tz + 0.018] }); mount({ id: 'bayonet', label: 'Bayonet', kind: 'bayonet', pos: [0, y - 0.012, z1 - 0.045], rot: SIDE_ROT.under, host: { r: r * 0.97 } });
+    mount(sidePanel(0.01725, 0.066, 0.066, 0.11, 0.032, 1)); mount({ id: 'choke', label: 'Muzzle', kind: 'choke', pos: [0, y, z1], host: { r: r * 0.95, bore: 0.0093 } }); if (style !== 'trench') mount({ id: 'left', label: 'Left side of the tube', kind: 'slot', pos: [0.0118, ty, 0], rot: SIDE_ROT.left, range: [tz - 0.03, tz + 0.018] }); mount({ id: 'bayonet', label: 'Bayonet', kind: 'bayonet', pos: [0, y - 0.012, z1 - 0.045], rot: SIDE_ROT.under, host: { r: r * 0.97 } }); clampMount(tz + 0.03, z1 - 0.06, { w: r * 1.96, h: r * 1.96, o: y }).forEach(mount);
     if (p.furniture === 0) mount({ id: 'sling', label: 'Sling loops', kind: 'sling', pos: [0, ty - 0.0135, tz], host: { dx: 0, dy: -0.036 - ty - 0.045, dz: -0.25 - tz } });
     anchor('muzzle_point', [0, y, z1]); anchor('eject_point', [-0.018, y, 0.086]); anchor('hand_l_grip', [0, ty - 0.02, pump + 0.07]); anchor('sight_eye', [0, y + 0.026, -0.12]);
   },

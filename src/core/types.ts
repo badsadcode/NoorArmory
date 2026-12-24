@@ -53,6 +53,8 @@ export type MountKind =
   | 'pommel' | 'tassel' | 'haft'
   | 'butt' | 'wrap' | 'mark' | 'panel' | 'charm' // what owners add: round the stock, round a haft or barrel, marks on a stock, a flat side, a bar to hang things on (sleeve.ts)
   | 'sight_back' | 'sight_side' | 'sight_top' | 'lens_front' // on a sight: right behind it, beside its tube, on its roof, on the edge of its front lens
+  | 'inlay'                                      // right side of a shoulder stock (sleeve.ts)
+  | 'tang' | 'barrel_top' | 'barrel_clamp' | 'muzzle_clamp' | 'grip_foot' | 'lock' | 'winch' // on weapons from before rails (oldkit.ts); lock = over a flintlock, winch = rear end of a crossbow
   | 'mag_foot'                                   // under the floor plate of a magazine
   | 'bow_stab' | 'bow_sight' | 'bow_quiver' | 'bow_rest' | 'nock' | 'bolt' | 'stirrup' | 'staff_head';
 

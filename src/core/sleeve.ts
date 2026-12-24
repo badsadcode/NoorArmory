@@ -44,9 +44,9 @@ export function sleeve(g: Builder, h: Host, u0: number, u1: number, grow: number
   return g.loft(us.map(u => { const s = sectionAt(h, u); return { ...s, t: (u - 0.5) * h.len, w: s.w + grow * 2, h: s.h + grow * 2 }; }), { linear: true, round: Math.min(0.0012, grow * 0.6) });
 }
 
-/** a shoulder stock takes something round its comb, and marks near the butt plate. `keys` are the loft it is made of. */
+/** a shoulder stock takes something round its comb, marks near the butt plate and a metal inlay on the other side. `keys` are the loft it is made of. */
 export const buttMounts = (keys: LoftKey[], host: Host = {}): MountDef[] => { const at = loftAt(keys), b = keys[0].t; return [
-  sleeveMount('butt', 'Around the stock', 'butt', b + 0.085, b + 0.185, at, { host }), sleeveMount('mark', 'Side of the stock', 'mark', b + 0.018, b + 0.078, at)]; };
+  sleeveMount('butt', 'Around the stock', 'butt', b + 0.085, b + 0.185, at, { host }), sleeveMount('mark', 'Side of the stock', 'mark', b + 0.018, b + 0.078, at), sleeveMount('inlay', 'Right side of the stock', 'inlay', b + 0.016, b + 0.136, at)]; };
 /** room for cloth, tape or wire; nothing if the stretch is too short to be worth it */
 export const wrapMounts = (t0: number, t1: number, at: (t: number) => Section, o: { axis?: 'y' | 'z'; label?: string } = {}): MountDef[] =>
   t1 - t0 < 0.06 ? [] : [sleeveMount('wrap', o.label ?? (o.axis === 'y' ? 'Around the haft' : 'Around the barrel'), 'wrap', t0, t1, at, { axis: o.axis, host: { melee: o.axis === 'y' ? 1 : 0 } })];

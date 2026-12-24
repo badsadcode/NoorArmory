@@ -4,6 +4,7 @@ import { spline, v3 } from '../mesh';
 import { chambers, recoil } from '../motion';
 import { choice, slider, weapon } from '../registry';
 import { barrel, frontSight, pistolGrip, rail, SIDE_ROT, trigger, triggerGuard, guardCharm } from '../gunkit';
+import { footMount, plainMuzzle } from '../oldkit';
 import { lockwork } from './long-old';
 
 weapon({
@@ -56,6 +57,7 @@ weapon({
     const A = p.gripAngle * Math.PI / 180, end = 0.034 - p.grip; // foot of the grip, following its lean
     mount({ id: 'mag', label: 'Magazine', kind: 'mag_pistol', pos: [0, Math.cos(A) * (end - 0.002), -0.012 + Math.sin(A) * (end - 0.002)], host: { w: 0.0205, d: 0.036, lean: p.gripAngle } }); mount(guardCharm(-0.0035, 0.056, poly ? 0.0125 : 0.0095, 0.0034));
     mount({ id: 'muzzle', label: 'Muzzle', kind: 'muzzle', pos: [0, bore, muzzle - 0.002], host: { r: 0.0074, bore: 0.0046, pistol: 1 } });
+    if (p.frame) mount(footMount([0, Math.cos(A) * (end + 0.006), -0.012 + Math.sin(A) * (end + 0.006)], 0.021, 0.046));
     if (p.frame === 0) mount({ id: 'rail', label: 'Dust-cover rail', kind: 'pistol_rail', pos: [0, 0.0233, 0.078], rot: SIDE_ROT.under, range: [0.002, Math.max(0.024, dust - 0.084)] });
     if (p.cut) mount({ id: 'optic', label: 'Slide optic', kind: 'slide_cut', pos: [0, y1 - 0.0004, back + 0.036], host: { slide: 1 } });
     anchor('muzzle_point', [0, bore, muzzle]); anchor('eject_point', [-w / 2, y1 - 0.006, back + 0.075]); anchor('hand_l_grip', [0.02, 0, 0.012]); anchor('sight_eye', [0, y1 + 0.006, -0.35]);
@@ -68,6 +70,7 @@ weapon({
   slots: { metal: { label: 'Frame', mat: mat('blued') }, cylinder: { label: 'Cylinder', mat: mat('blued') }, barrel: { label: 'Barrel', mat: mat('blued') }, grip: { label: 'Grip', mat: mat('walnut') }, small: { label: 'Trigger & hammer', mat: mat('casehard') } },
   styles: {
     frontier: { label: 'Frontier revolver', era: 'frontier', params: { barrel: 0.14, gripShape: 0, underlug: 0 }, mats: { metal: mat('casehard') }, fixed: ['underlug', 'gripShape', 'top'] },
+    cavalry: { label: 'Carbine revolver', era: 'frontier', params: { barrel: 0.22, gripShape: 0, underlug: 0 }, mats: { metal: mat('brass', '#a9803f') }, fixed: ['underlug', 'gripShape', 'top'], loadout: { foot: 'stock_pistol' } },
     service: { label: 'Police revolver', era: 'wartime', params: { barrel: 0.1, underlug: 1, gripShape: 2 }, fixed: ['underlug'] },
     magnum: { label: 'Magnum revolver', era: 'modern', params: { barrel: 0.16, cylinder: 1.14, underlug: 2, gripShape: 1, top: 1 }, mats: { metal: mat('satin'), cylinder: mat('satin'), barrel: mat('satin'), grip: mat('rubber'), small: mat('satin') }, fixed: ['underlug'] },
     snub: { label: 'Pocket revolver', era: 'coldwar', params: { barrel: 0.052, rounds: 0, underlug: 1, gripShape: 2, cylinder: 0.92 }, fixed: ['barrel'] },
@@ -101,7 +104,7 @@ weapon({
     }, chambers(n));
     part('hammer', [0, 0.05, -0.016], s => { s.use('small').at({ rx: -8 }, () => { s.plate([[-0.005, -0.008], [0.008, -0.008], [0.0095, 0.012], [0.0105, 0.0235, 0.002], [0.003, 0.0225, 0.003], [-0.006, 0.0255, 0.003], [-0.0145, 0.0305, 0.002], [-0.0135, 0.026, 0.003], [-0.004, 0.0135, 0.005]], 0.0074, { bevel: 0.001 }); }); });
     part('trigger', [0, 0.0215, 0.034], s => trigger(s, 'small', 0.0225));
-    mount(guardCharm(-0.0065, 0.036, 0.0085, 0.0028)); if (p.top || p.underlug === 2) mount({ id: 'optic', label: 'Top strap', kind: 'drilled', pos: [0, top - 0.0008 + (p.top ? 0.005 : 0), (z0 + z1) / 2 + 0.01], host: { len: 0.07 } });
+    mount(guardCharm(-0.0065, 0.036, 0.0085, 0.0028)); mount(footMount([0, 0.036 - len * 0.93, -0.0525], G[0], G[2] * 0.86)); if (p.top || p.underlug === 2) mount({ id: 'optic', label: 'Top strap', kind: 'drilled', pos: [0, top - 0.0008 + (p.top ? 0.005 : 0), (z0 + z1) / 2 + 0.01], host: { len: 0.07 } });
     anchor('muzzle_point', [0, bore, end]); anchor('hand_l_grip', [0.02, 0, 0.012]); anchor('sight_eye', [0, top + 0.006, -0.35]);
   },
 });
@@ -127,7 +130,8 @@ weapon({
     g.use('stock').at({ y: y - 0.0215 }, () => { g.use('barrel').rod(z0 + p.barrel * 0.4, f + 0.012, 0.0032); });
     triggerGuard(g, 0.062, -0.004, 0.036, 0.026, { slot: 'brass', w: 0.011, h: 0.0022 }); lockwork(c, { y, z: 0.012, x: 0.0148, s: 0.82, percussion: p.lock === 1, lock: 'lock' });
     c.part('trigger', [0, 0.037, 0.03], s => trigger(s, 'lock', 0.02));
-    if (p.shape !== 2) { mount({ id: 'under', label: 'Bayonet lug', kind: 'bayonet', pos: [0, y - 0.012, z1 - 0.035], rot: SIDE_ROT.under, host: { r: r * 0.93 } }); }
+    if (p.shape !== 2) { mount({ id: 'under', label: 'Bayonet lug', kind: 'bayonet', pos: [0, y - 0.012, z1 - 0.035], rot: SIDE_ROT.under, host: { r: r * 0.93 } }); mount(plainMuzzle(y, z1, r * 0.95, r * 0.62)); }
+    mount(footMount([0, -0.066, -0.0665], 0.036, 0.04)); if (!p.lock) mount({ id: 'lock', label: 'Over the lock', kind: 'lock', pos: [0, y, 0.012], host: { s: 0.82, tail: 0.046 } });
     anchor('muzzle_point', [0, y, z1]); anchor('hand_l_grip', [0.02, 0, 0.012]);
   },
 });

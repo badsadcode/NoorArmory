@@ -44,6 +44,10 @@ it('every weapon that comes with a tube sight can be looked through', () => {
   const bad: string[] = []; for (const [t, s] of STYLES) { const r = makeRecipe(t, s); if (!TUBES.includes(r.attachments.optic?.type)) continue; const b = blocked(assemble(r, { glass: true })); if (b.length) bad.push(`${t}/${s}: ${b}`); } expect(bad).toEqual([]);
 });
 
+it('one can look through the long scope on every barrel that takes one, past hammer and iron sights', () => {
+  let n = 0; for (const [t, s] of STYLES) { const r = makeRecipe(t, s); if (!assemble(r).mounts.some(m => m.kind === 'barrel_top')) continue; n++; r.attachments = { barrel_top: { type: 'tube_scope' } };
+    for (const detail of ['low', 'mid', 'high'] as const) expect(blocked(assemble({ ...r, detail }, { glass: true })), `${t}/${s} ${detail}`).toEqual([]); } expect(n).toBeGreaterThan(3);
+});
 it('every motion is complete, and every gun has a moving trigger', () => {
   for (const [t, s] of STYLES) {
     const m = assemble(makeRecipe(t, s)); let trigger = false;

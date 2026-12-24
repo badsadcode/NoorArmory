@@ -28,4 +28,5 @@ import './attachments/muzzles';
 import './attachments/scopes';
 import './attachments/furniture';
 import './attachments/second-guns';
+import './attachments/vintage';
 export { ATTACHMENTS, WEAPONS } from './registry';

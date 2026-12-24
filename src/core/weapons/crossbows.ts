@@ -27,6 +27,10 @@ weapon({
       g.use('metal').plate([[zp - 0.05, y - 0.024, 0.004], [zp + 0.012, y - 0.024, 0.004], [zp + 0.022, y - 0.01, 0.004], [zp + 0.012, y - 0.0045, 0.002], [zp - 0.05, y - 0.0045, 0.002]], 0.058, { bevel: 0.003 }); pistolGrip(g, { slot: 'stock', angle: 20, top: 0.036, fingers: true }); triggerGuard(g, 0.082, 0.012, 0.032, 0.031, { slot: 'stock', w: 0.0135, h: 0.0036 }); part('trigger', [0, 0.033, 0.047], b => trigger(b, 'metal', 0.025));
       mount({ id: 'optic', label: 'Top rail', kind: 'rail', pos: [0, y + 0.0236 + RAIL_H, 0], range: [-0.028, nut + 0.016] }); mount({ id: 'stock', label: 'Stock', kind: 'stock', pos: [0, 0.056, -0.0335], host: { r: 0.0145, h: 0.05 } }); sideMounts(0.044, { side: 0.0185, under: 0.0135 }, [0.17, L * 0.8], 'slot').forEach(mount);
     }
+    if (!m) { // places for a winch behind and a strap below
+      mount({ id: 'winch', label: 'Rear end', kind: 'winch', pos: [0, -0.008, -0.362], host: { w: 0.032, h: 0.05 } });
+      const zf = L - 0.09, yf = y - 0.046, zb = -0.27, yb = -0.024; g.use('metal'); g.box(0, yf, zf, 0.009, 0.013, 0.014, 0.0015); g.box(0, yb, zb, 0.009, 0.013, 0.014, 0.0015); mount({ id: 'sling', label: 'Sling loops', kind: 'sling', pos: [0, yf - 0.005, zf], host: { dx: 0, dy: yb - yf, dz: zb - zf } });
+    }
     if (!m) part('nut', [0, y - 0.006, nut], b => b.use('wrap').lathe([[0, -0.0105], [0.0112, -0.0105], [0.012, -0.0095], [0.012, -0.004], [0.007, -0.0035], [0.007, 0.0035], [0.012, 0.004], [0.012, 0.0095], [0.0112, 0.0105], [0, 0.0105]], { axis: 'x' }));
     // prod: when spanned the tips come further back
     const back = p.state ? 0 : 0.055, py = y - (m ? 0.014 : 0.008), prod = (s: number) => spline([v3(0, py, zp), v3(s * half * 0.28, py, zp - (p.sweep + back) * 0.12), v3(s * half * 0.62, py, zp - (p.sweep + back) * 0.45), v3(s * half * 0.88, py, zp - (p.sweep + back) * 0.84), v3(s * half, py, zp - (p.sweep + back) - (m ? 0 : 0.002))], g.low ? 7 : 20), full = [...prod(-1).reverse(), ...prod(1).slice(1)];

@@ -1,6 +1,7 @@
 /** Parts that many firearms and their attachments share. All in the grip frame: bore along +Z, +Y up. */
 import { type Builder, type P2, spline, v3 } from './mesh';
 import { buttMounts, charmMount } from './sleeve';
+import { tangMount } from './oldkit';
 import type { MountDef, Vec } from './types';
 
 /** height of the bore above the palm */
@@ -40,7 +41,7 @@ export function pistolGrip(g: Builder, o: { slot?: string; w?: number; d?: numbe
  * Wooden long-gun stock in one piece: forend, wrist and butt.
  * Returns the mounts on the butt. `front` = z of the forend tip, `drop` = how far the butt hangs below the bore line, `grip` 0 straight wrist .. 1 half pistol grip.
  */
-export function woodStock(g: Builder, o: { front: number; back?: number; y?: number; w?: number; fore?: number; drop?: number; grip?: number; comb?: number; slot?: string; plate?: string; checker?: boolean }) {
+export function woodStock(g: Builder, o: { front: number; back?: number; y?: number; w?: number; fore?: number; drop?: number; grip?: number; comb?: number; slot?: string; plate?: string; checker?: boolean; /** offers a place for a sight on the wrist, at this z */ tang?: number }) {
   const y = o.y ?? 0.052, w = o.w ?? 0.042, h = o.fore ?? 0.036, back = o.back ?? -0.315, drop = o.drop ?? 0.055, q = o.grip ?? 0.5, slot = o.slot ?? 'stock', comb = o.comb ?? 0;
   const keys = [
     { t: back, o: -drop + 0.012, w: 0.04, h: 0.122, e: 3 },
@@ -60,7 +61,7 @@ export function woodStock(g: Builder, o: { front: number; back?: number; y?: num
   if (o.checker) { g.use(slot, { pattern: 'checker', size: 0.0018 }); g.both(() => g.at({ x: w / 2 * 0.93, y: y - 0.002, z: (0.24 + o.front) / 2 - 0.02 }, () => g.plate([[-0.075, -0.009, 0.004], [0.075, -0.007, 0.004], [0.062, 0.008, 0.004], [-0.068, 0.009, 0.004]], 0.0032, { bevel: 0.0006 }))); }
   // butt plate
   g.use(o.plate ?? 'metal').at({ z: back - 0.0058, y: -drop + 0.012 }, () => g.loft([{ t: 0, w: 0.037, h: 0.119, e: 3 }, { t: 0.0055, w: 0.0405, h: 0.1225, e: 3 }], { linear: true }));
-  return buttMounts(keys);
+  return [...buttMounts(keys), ...(o.tang === undefined ? [] : [tangMount(keys, o.tang)])];
 }
 /** round barrel with steps: [z, radius] list, then an open muzzle */
 export function barrel(g: Builder, steps: [number, number][], bore: number, slot = 'barrel', seg?: number) {

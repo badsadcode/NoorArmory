@@ -47,7 +47,7 @@ export function randomRecipe(seed: number, type?: string, style?: string): Recip
   return apart(prune(r));
 }
 const MUST = new Set(['mag', 'mag_pistol', 'stock', 'pommel', 'nock']);
-const EXTRA = new Set(['butt', 'wrap', 'mark', 'panel', 'charm', 'sight_back', 'sight_side', 'sight_top', 'lens_front', 'mag_foot']); // one or two of these make a weapon somebody's own, six make it a Christmas tree
+const EXTRA = new Set(['butt', 'wrap', 'mark', 'panel', 'charm', 'sight_back', 'sight_side', 'sight_top', 'lens_front', 'mag_foot', 'inlay', 'muzzle_clamp', 'grip_foot', 'lock', 'barrel_top']); // one or two of these make a weapon somebody's own, six make it a Christmas tree
 
 /** Takes off what runs through something else. New proportions can push the style's own attachments into each other. */
 function apart(r: Recipe): Recipe {
