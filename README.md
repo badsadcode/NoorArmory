@@ -65,6 +65,7 @@ Export options besides the ones above:
 | Keep moving parts apart | slide, bolt, trigger, hammer, cylinder, magazine... as nodes, each with `extras.noor.motion` |
 | Animations | glTF clips `Fire`, `Cycle` and `Reload` (and `FireSecond` and `ReloadSecond` for a gun under the barrel), made from the same motion data, where the weapon has them |
 | Clear glass | see-through panes; scopes are hollow, so the view from `sight_eye` goes right through |
+| Every attachment that fits | for games where the player customises the weapon: the bare weapon, one GLB per part that fits, and `<name>.choices.json` with what goes on which mount, where along it, and which parts run through each other; a README.txt in the folder explains the fields. Big guns take about 170 parts, 70 MB and a minute or so, and the export can be stopped. `npx tsx tools/choices.ts <folder> rifle_modern/recon pistol/tactical` does several at once |
 | Simpler versions | `<name>.lod1.glb` (up to about 2,000 triangles) and `<name>.lod2.glb` (about 700); levels that would save little are skipped |
 | Noor Interchange files | `<name>.noor.json` and `<name>.recipe.json`; the app opens the recipe again |
 
@@ -127,13 +128,9 @@ separate copy) and looked at in the hand and on the back and hips, on one blocky
 
 Not checked, or known:
 
-- **Every attachment that fits**, for games where the player customises the weapon: the bare weapon, one GLB per fitting
-  part and `<name>.choices.json`, which says what goes on which mount, where along it, and which parts run through each
-  other. A README.txt in the folder explains the fields. Big guns take about 170 parts, 70 MB and a minute or so; the
-  export can be stopped. `npx tsx tools/choices.ts <folder> rifle_modern/recon pistol/tactical` does it for several at once.
 - Importing by hand through AvatarLab's import window, its realistic bodies, and its export of a character with one of
   these weapons.
-- Unity and Unreal. In Godot 4.8 four weapons and their 208 fitting parts were imported and swapped on six chunky
+- Unity and Unreal. In Godot 4.8 four weapons and the 441 parts that fit them were imported and swapped on six chunky
   AvatarLab characters; the weapons' own animations were not played there.
 - The clash warning compares attachments with each other, at rest. It does not see an attachment running into the weapon
   itself, a folded-out part, or a light that blocks the view through the iron sights.
