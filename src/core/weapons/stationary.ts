@@ -23,8 +23,8 @@ function tube(kind: number, c: number, zb: number, zm: number): Ring {
   return [...knob, [0.74 * c, zb - 0.24 * c], [1.16 * c, zb - 0.04 * c], [1.27 * c, zb], [1.27 * c, zb + 0.16 * c], [1.18 * c, zb + 0.22 * c], [1.14 * c, at(0.24)], ...band(0.27, 1.08 * c), [1.02 * c, at(0.5)], ...band(0.53, 0.96 * c), [0.78 * c, zm - 0.95 * c], [0.76 * c, zm - 0.62 * c], [0.84 * c, zm - 0.58 * c], [0.76 * c, zm - 0.52 * c], [0.86 * c, zm - 0.24 * c], [0.98 * c, zm - 0.1 * c], [0.9 * c, zm], ...bore];
 }
 weapon({
-  ...PLACED, id: 'cannon', label: 'Muzzle-loading cannon', tags: 'pirate ship fortress siege artillery bronze iron age of sail civil war bombard carronade falconet',
-  params: [slider('length', 'Tube length', 0.7, 2.6, 1.55, 'mm'), slider('bore', 'Bore', 0.035, 0.17, 0.095, 'mm'), choice('tube', 'Tube', ['Ringed', 'Smooth bottle', 'Hooped']), choice('carriage', 'Carriage', ['Field carriage', "Ship's carriage", 'Timber bed', 'Swivel post']), slider('wheel', 'Wheel radius', 0.45, 0.78, 0.68, 'mm'), slider('aim', 'Looks up by', -4, 14, 3, '°', 0.5), choice('dolphins', 'Lifting handles', ['No', 'Yes'])],
+  ...PLACED, id: 'cannon', label: 'Muzzle-loading cannon', tags: 'pirate ship fortress siege artillery bronze iron age of sail civil war bombard carronade falconet slide pivot broadside chaser gun port',
+  params: [slider('length', 'Tube length', 0.7, 2.6, 1.55, 'mm'), slider('bore', 'Bore', 0.035, 0.17, 0.095, 'mm'), choice('tube', 'Tube', ['Ringed', 'Smooth bottle', 'Hooped']), choice('carriage', 'Carriage', ['Field carriage', "Ship's carriage", 'Timber bed', 'Swivel post', 'Turning slide', 'On a rail']), slider('wheel', 'Wheel radius', 0.45, 0.78, 0.68, 'mm'), slider('aim', 'Looks up by', -4, 14, 3, '°', 0.5), choice('dolphins', 'Lifting handles', ['No', 'Yes']), choice('badge', 'Ornament', ['No', 'Skull and bones'])],
   slots: { tube: { label: 'Tube', mat: mat('bronze', '#94703c') }, wood: { label: 'Carriage', mat: mat('beech', '#6b4a2e') }, iron: { label: 'Fittings', mat: mat('iron') }, dark: { label: 'Inside', mat: mat('dark') } },
   styles: {
     field: { label: 'Bronze field cannon', era: 'gunpowder', params: { dolphins: 1 }, loadout: { tools: 'cannon_rammer' } },
@@ -33,21 +33,33 @@ weapon({
     rifled: { label: 'Iron field gun', era: 'frontier', params: { tube: 1, length: 1.8, bore: 0.076, wheel: 0.72 }, mats: { tube: mat('castmetal', '#2e3032'), wood: mat('paint', '#5b6147') }, loadout: { tools: 'bucket' } },
     bombard: { label: 'Bombard', era: 'medieval', params: { tube: 2, carriage: 2, length: 1.9, bore: 0.17, aim: 4 }, mats: { tube: mat('forged', '#57524c'), wood: mat('oldwood') } },
     swivel: { label: 'Swivel gun', era: 'gunpowder', params: { carriage: 3, length: 0.8, bore: 0.04, aim: 2 }, mats: { wood: mat('oldwood') } },
+    // `pivot` has the measurements of BadShipyard's own deck cannon (CannonFeature.cs), so it can stand in for it
+    pivot: { label: 'Deck cannon on a slide', era: 'gunpowder', params: { carriage: 4, length: 1.35, bore: 0.1, aim: 0 }, mats: { tube: mat('iron', '#2c2b2a'), wood: mat('paint', '#6d2a22') } },
+    slidecarronade: { label: 'Carronade on a slide', era: 'gunpowder', params: { carriage: 4, length: 1.15, bore: 0.15, aim: 0, tube: 1 }, mats: { tube: mat('iron', '#2f2d2b'), wood: mat('walnut') } },
+    chaser: { label: 'Long chase gun', era: 'gunpowder', params: { carriage: 1, length: 2.6, bore: 0.1, aim: 1, dolphins: 1 }, mats: { wood: mat('paint', '#3d3527') } },
+    pirate: { label: 'Pirate cannon', era: 'gunpowder', params: { carriage: 1, length: 1.7, bore: 0.115, aim: 2, badge: 1 }, mats: { tube: mat('castmetal', '#26282a'), wood: mat('oldwood', '#4d3c2b') }, loadout: { ropes: 'gun_tackle' } },
+    rail: { label: 'Swivel gun for a rail', era: 'gunpowder', params: { carriage: 5, length: 0.8, bore: 0.042, aim: 2 }, mats: { wood: mat('oldwood') } },
   },
   build({ g, p, part, mount, anchor }) {
-    const c = p.bore, L = p.length, zb = -0.42 * L, zm = zb + L, kind = p.tube, post = p.carriage === 3, belly = 1.3 * c, seg = g.low ? 14 : g.detail === 'high' ? 44 : 32;
+    const c = p.bore, L = p.length, slide = p.carriage === 4, zb = (slide ? -0.407 : -0.42) * L, zm = zb + L, kind = p.tube, post = p.carriage === 3 || p.carriage === 5, belly = 1.3 * c, seg = g.low ? 14 : g.detail === 'high' ? 44 : 32;
     const cheek = belly + 0.012, th = post ? 0.02 : 0.045 + c * 0.25, a = p.aim * D, out = cheek + th;
-    const yT = [p.wheel + 0.13 + c * 0.6, 0.42 + c * 1.6, 0.17 + c * 1.45, 1.12][p.carriage], under = (z: number) => yT + Math.sin(a) * z - 1.2 * c / Math.cos(a);
+    /** height of the trunnions */ const yT = [p.wheel + 0.13 + c * 0.6, 0.42 + c * 1.6, 0.17 + c * 1.45, 1.12, 1, 0.3][p.carriage], under = (z: number) => yT + Math.sin(a) * z - 1.2 * c / Math.cos(a);
     const gun = (on: Pick<Inside, 'part'>, y: number) => on.part('elevate', [0, y, 0], (b, i) => {
       b.use('tube', { grain: 'z' }).lathe(tube(kind, c, zb, zm), { seg }); b.rod(-out - 0.004, out + 0.004, c * 0.46, c * 0.46, { axis: 'x', seg: b.low ? 8 : 20 });
       b.use('dark').at({ z: zm - Math.min(3 * c, L * 0.4) + 0.002 }, () => b.rod(0, 0.002, c * 0.498, c * 0.498, { seg }));
       const back = kind === 2 ? 0.72 : 1.17; b.use('tube').box(0, back * c, zb + 0.55 * c, c * 0.42, c * 0.2, c * 0.42, c * 0.05); b.use('dark').at({ z: zb + 0.55 * c }, () => b.rod(back * c + c * 0.09, back * c + c * 0.115, c * 0.07, c * 0.07, { axis: 'y', seg: 8 }));
+      if (p.badge) b.use('tube').at({ y: 0.9 * c, z: zb + 0.62 * L, rx: 2 }, () => { // lies on top of the tube, chin towards the gunner
+        const q = c * 0.42; b.sphere(0, q * 0.3, q * 0.22, q * 0.62, 1, 0.62, 1.05); b.box(0, q * 0.32, -q * 0.44, q * 0.68, q * 0.5, q * 0.42, q * 0.08); for (const t of [38, -38]) b.at({ y: q * 0.14, z: -q * 0.1, ry: t }, () => { b.rod(-q * 1.25, q * 1.25, q * 0.13, q * 0.13, { axis: 'x', seg: b.low ? 6 : 10 }); for (const x of [-1.25, 1.25]) for (const z of [-0.12, 0.12]) b.sphere(x * q, 0, z * q, q * 0.18); });
+        b.use('dark').both(() => b.sphere(q * 0.25, q * 0.58, q * 0.06, q * 0.17, 1, 0.8, 1.1)); b.sphere(0, q * 0.56, -q * 0.24, q * 0.08); if (!b.low) for (let i = -1; i <= 1; i++) b.box(i * q * 0.18, q * 0.57, -q * 0.52, q * 0.04, q * 0.03, q * 0.2, 0);
+      });
       if (p.dolphins) b.use('tube').both(() => b.sweep(spline([v3(0.36 * c, 0.86 * c, -0.75 * c), v3(0.42 * c, 1.4 * c, -0.45 * c), v3(0.42 * c, 1.5 * c, 0), v3(0.42 * c, 1.38 * c, 0.5 * c), v3(0.36 * c, 0.84 * c, 0.8 * c)], b.low ? 6 : 14), t => c * (0.11 + 0.03 * Math.sin(t * Math.PI)), { seg: b.low ? 6 : 10 }));
       if (post) { b.use('iron'); bar(b, [0, 0, zb - (kind === 2 ? 0 : 1.1 * c)], [0, 0.05, zb - 0.42], 0.012); b.use('wood', { grain: 'z' }); bar(b, [0, 0.036, zb - 0.32], [0, 0.056, zb - 0.47], 0.017, 0.02); i.anchor('hand_r_grip', [0, 0.046, zb - 0.4], [90, 0, 0]); }
-      const muzzle = [0.9, 0.84, 1.04][kind]; i.mount({ id: 'plain_muzzle', label: 'Muzzle', kind: 'cannon_muzzle', pos: [0, 0, zm], host: { r: muzzle * c, bore: c / 2 } }); i.anchor('muzzle_point', [0, 0, zm]); i.anchor('sight_eye', [0, 1.4 * c, zb - 0.45]);
+      const muzzle = [0.9, 0.84, 1.04][kind]; i.mount({ id: 'plain_muzzle', label: 'Muzzle', kind: 'cannon_muzzle', pos: [0, 0, zm], host: { r: muzzle * c, bore: c / 2 } }); i.anchor('muzzle_point', [0, 0, zm]); i.anchor('sight_eye', [0, p.carriage === 5 ? 0.11 : 1.4 * c, zb - 0.45]); i.anchor('vent_point', [0, back * c + c * 0.12, zb + 0.55 * c]);
     }, elevates(post ? -20 : -5, post ? 35 : 15, p.aim), [-p.aim, 0, 0]);
-    const strap = (z: number, y: number) => g.use('iron').both(() => { g.at({ x: cheek + th / 2 }, () => g.sweep(spline([v3(0, y - 0.002, z - c * 0.9), v3(0, y + c * 0.12, z - c * 0.55), v3(0, y + c * 0.54, z), v3(0, y + c * 0.12, z + c * 0.55), v3(0, y - 0.002, z + c * 0.9)], g.low ? 6 : 12), { w: th * 0.7, h: 0.01 })); });
-    const cheeks = (o: P2[]) => { g.use('wood', { grain: 'z' }).both(() => g.at({ x: cheek + th / 2 }, () => g.plate(o, th, { bevel: 0.006 }))); };
+    const strap = (z: number, y: number, b = g) => b.use('iron').both(() => { b.at({ x: cheek + th / 2 }, () => b.sweep(spline([v3(0, y - 0.002, z - c), v3(0, y + c * 0.06, z - c * 0.66), v3(0, y + c * 0.42, z - c * 0.46), v3(0, y + c * 0.61, z), v3(0, y + c * 0.42, z + c * 0.46), v3(0, y + c * 0.06, z + c * 0.66), v3(0, y - 0.002, z + c)], b.low ? 8 : 18), { w: th * 0.7, h: 0.01 })); });
+    const cheeks = (o: P2[], b = g) => { b.use('wood', { grain: 'z' }).both(() => b.at({ x: cheek + th / 2 }, () => b.plate(o, th, { bevel: 0.006 }))); };
+    /** the fork a swivel gun turns in, `y` above its pin */
+    const fork = (b: Builder, y: number, stem: number) => { b.use('iron'); b.rod(-0.04, 0.02, 0.075, 0.07, { axis: 'y' }); b.rod(0.01, stem, 0.02, 0.02, { axis: 'y' }); b.sweep(spline([v3(-cheek - 0.01, y + c * 0.5, 0), v3(-cheek - 0.01, y - c, 0), v3(-cheek * 0.7, y - 0.11, 0), v3(0, y - 0.125, 0), v3(cheek * 0.7, y - 0.11, 0), v3(cheek + 0.01, y - c, 0), v3(cheek + 0.01, y + c * 0.5, 0)], b.low ? 10 : 24), { w: 0.034, h: 0.018 }, { normal: v3(0, 0, 1) }) };
     if (p.carriage === 0) {
       const R = p.wheel, T = Math.max(1.35, L * 1.12), half = out + 0.17, top = yT - c * 0.1, trailY = (z: number) => 0.07 + (yT - c * 1.5 - 0.17) * (z + T) / (T - 0.25);
       cheeks([[-0.62, trailY(-0.62) - 0.06], [0.2, R - 0.06, 0.05], [0.24, top - 0.02, 0.03], [0.14, top], [-0.16, top], [-0.3, top - 0.05, 0.05], [-0.62, trailY(-0.62) + 0.1, 0.04]]);
@@ -69,42 +81,72 @@ weapon({
       strap(0, top); g.use('iron').both(() => { for (const [z, y] of [[0.36 * k, lo + 0.1], [-0.4 * k, lo + 0.12], [zf, top - 0.1]] as const) g.pin(out, y, z, 0.02, 0.01, false); g.at({ x: out + 0.03, y: lo + 0.16, z: -0.2 * k }, () => { g.torus(0.045, 0.01, { axis: 'x', seg: g.low ? 10 : 20 }); g.at({ y: 0.045 }, () => g.rod(-0.04, 0.014, 0.014, 0.014, { axis: 'x' })); }); });
       for (const [n, z, R] of [['front', zf, R1], ['rear', zr, R2]] as const) for (const q of [1, -1]) part(`wheel_${n}_${q > 0 ? 'l' : 'r'}`, [q * (out + 0.085), R, z], b => truckWheel(b, R, 0.09), rolls);
       mount({ id: 'tools', label: 'Side of the carriage', kind: 'tools', pos: [out + 0.012, lo + 0.22, -0.1 * k], host: { len: 1.3 * k, r: c / 2 } }); anchor('stand_point', [-0.3, 0, zb - 1]); mount(stack(out + 0.65, -0.3, c / 2));
+      const side = 0.46 * k + 0.035; // where the ship's side begins when the gun is run out
+      mount({ id: 'ropes', label: 'Ropes to the ship', kind: 'gun_ropes', pos: [0, lo + 0.1, -0.74 * k], host: { out, side, ring: lo + 0.16, k, top, y: lo + 0.1 } }); mount({ id: 'port', label: "Ship's side", kind: 'gun_port', pos: [0, 0, side], host: { axis: yT, r: 1.05 * c } });
     } else if (p.carriage === 2) {
       const zf = zm * 0.62, zr = zb - c * 0.4 - 0.12, w = cheek + th / 2; g.use('wood', { grain: 'z' }).both(() => g.box(w, 0.09, (zf + zr) / 2, th + 0.05, 0.18, zf - zr, 0.012));
       g.use('wood', { grain: 'x' }); for (const z of [zf - 0.12, 0, zr + 0.14]) g.box(0, 0.07, z, w * 2 + th + 0.2, 0.14, 0.16, 0.012); cheeks([[-0.3, 0.1], [0.3, 0.1], [0.2, yT - c * 0.1], [-0.2, yT - c * 0.1]]); strap(0, yT - c * 0.1);
       const ze = zb + 0.12, ye = yT + Math.sin(a) * ze - (kind === 2 ? 0.72 : 1.2) * c; g.use('wood', { grain: 'x' }).box(0, Math.max(0.05, (ye + 0.02) / 2), ze, w * 2, Math.max(0.1, ye + 0.02), 0.16, 0.01); g.box(0, 0.2, zr + 0.05, w * 2 + th, 0.26, 0.1, 0.012); mount(front(zm + 0.45, zm + 0.45));
       g.use('iron').both(() => { for (const z of [zf - 0.12, zr + 0.14]) g.box(w, 0.092, z, th + 0.062, 0.184, 0.05, 0.004); }); anchor('stand_point', [-0.9, 0, zr]); mount(stack(w + 0.75, -0.2, c / 2)); mount({ id: 'tools', label: 'Side of the bed', kind: 'tools', pos: [w + th / 2 + 0.032, 0.13, (zf + zr) / 2], host: { len: (zf - zr) * 0.9, r: c / 2 } });
+    } else if (slide) { // runs back on two timbers that turn round a pin in the deck
+      const k = L / 1.35, H = 0.28, base = 0.13, back = -0.86 * k, fore = 0.64 * k, x = cheek + th / 2, w = th + 0.04; g.use('iron').rod(0, base, 0.1, 0.1, { axis: 'y' }); g.rod(0, 0.018, 0.15, 0.15, { axis: 'y' });
+      part('traverse', [0, base, 0], (b, i) => {
+        b.use('wood', { grain: 'z' }).both(() => b.box(x, H - 0.08 - base, (back + fore) / 2, w, 0.16, fore - back, 0.01)); b.use('wood', { grain: 'x' }); b.box(0, 0.06, 0, x * 2, 0.12, 0.26, 0.01); for (const z of [back + 0.07, fore - 0.07]) b.box(0, 0.06, z, x * 2, 0.12, 0.13, 0.01);
+        b.use('iron').both(() => { for (const z of [back, fore]) b.box(x, H - 0.08 - base, z, w + 0.012, 0.172, 0.024, 0.003); for (const z of [back + 0.16, fore - 0.14]) { b.at({ x: x + w / 2 + 0.028, y: 0.075 - base, z }, () => { b.use('iron').rod(-0.022, 0.022, 0.075, 0.075, { axis: 'x' }); b.rod(-w * 0.7, 0.034, 0.018, 0.018, { axis: 'x' }); }); b.box(x + w / 2 + 0.003, 0.02, z, 0.012, 0.13, 0.05, 0.002); } });
+        b.at({ y: H - 0.09 - base, z: back - 0.012 }, () => { b.at({ y: -0.045, z: -0.008 }, () => b.torus(0.045, 0.009, { axis: 'z' })); b.rod(-0.018, 0.075, 0.013, 0.013); }); b.box(0, 0.06, back + 0.02, 0.09, 0.09, 0.06, 0.004);
+        i.part('carriage', [0, H - base, 0.28 * k], (q, j) => {
+          const y = yT - H, top = y - c * 0.08, s = (top - 0.16) / 4; cheeks([[0.28 * k, 0.004], [0.28 * k, top - 0.12, 0.03], [0.15 * k, top], [-0.11 * k, top], [-0.11 * k, top - s], [-0.23 * k, top - s], [-0.23 * k, top - 2 * s], [-0.36 * k, top - 2 * s], [-0.36 * k, top - 3 * s], [-0.48 * k, top - 3 * s], [-0.48 * k, 0.004]], q);
+          const bed = 0.36 * top / 0.7; q.use('wood', { grain: 'x' }); q.box(0, 0.19, 0.2 * k, cheek * 2 + 0.02, 0.34, 0.09, 0.008); q.box(0, 0.075, -0.4 * k, cheek * 2 + 0.02, 0.12, 0.1, 0.008); q.use('wood', { grain: 'z' }).box(0, bed, -0.1 * k, cheek * 2 + 0.02, 0.05, 0.5 * k, 0.006);
+          const ze = zb + 0.16 * L, h = Math.max(0.03, y + Math.sin(a) * ze - 1.2 * c / Math.cos(a) - bed - 0.02); q.at({ y: bed + 0.02, z: ze }, () => { q.plate([[-0.16, 0], [0.1, 0], [0.1, h + 0.012 + 0.1 * Math.sin(a)], [-0.16, h * 0.6]], c * 1.1, { bevel: 0.006 }); q.at({ y: h * 0.32, z: -0.22 }, () => q.lathe([[0, -0.03], [0.02, -0.024], [0.026, 0], [0.014, 0.03], [0.014, 0.07], [0, 0.07]], { seg: q.low ? 6 : 12 })); });
+          strap(0, top, q); q.use('iron').both(() => { for (const [z, v] of [[0.2 * k, 0.12], [0.2 * k, 0.28], [-0.4 * k, 0.08]] as const) q.pin(out, v, z, 0.02, 0.01, false); q.box(x, 0.02, 0, th + 0.05, 0.03, 0.05, 0.004); q.box(out + 0.016, -0.02, 0, 0.014, 0.1, 0.05, 0.003); });
+          j.mount({ id: 'tools', label: 'Side of the carriage', kind: 'tools', pos: [out + 0.002, 0.34 * top / 0.7, -0.08 * k], host: { len: 1.15 * k, r: c / 2 } }); gun(j, y);
+        }, kicks(0.42 * k));
+        i.anchor('stand_point', [0, -base, back - 0.34]);
+      }, traverses(180)); mount(stack(0.95 * k + 0.55, -0.35, c / 2));
+    } else if (p.carriage === 5) { // the origin is on top of the rail; the deck is 85 cm lower
+      g.use('iron'); g.box(0, 0.007, 0, 0.11, 0.014, 0.2, 0.003); g.rod(0.01, 0.03, 0.055, 0.045, { axis: 'y' }); for (const z of [-0.075, 0.075]) g.both(() => g.at({ x: 0.035, y: 0.013, z }, () => g.rod(0, 0.01, 0.012, 0.009, { axis: 'y', seg: 8 })));
+      part('traverse', [0, 0.05, 0], (b, i) => { const y = yT - 0.05; fork(b, y, y - 0.12); gun(i, y); }, traverses(180)); anchor('stand_point', [-0.2, -0.85, zb - 0.62]);
     } else {
       g.use('wood', { grain: 'y' }).loft([{ t: 0.06, w: 0.2, h: 0.2, e: 7 }, { t: 0.72, w: 0.17, h: 0.17, e: 7 }], { axis: 'y', linear: true }); g.box(0, 0.045, 0, 0.62, 0.09, 0.16, 0.01); g.box(0, 0.045, 0, 0.16, 0.09, 0.62, 0.01); g.use('iron'); for (const y of [0.16, 0.66]) g.box(0, y, 0, 0.198, 0.035, 0.198, 0.004);
-      part('traverse', [0, 0.72, 0], (b, i) => { b.use('iron'); b.rod(-0.04, 0.02, 0.075, 0.07, { axis: 'y' }); b.rod(0.01, 0.3, 0.02, 0.02, { axis: 'y' }); const y = yT - 0.72; b.sweep(spline([v3(-cheek - 0.01, y + c * 0.5, 0), v3(-cheek - 0.01, y - c, 0), v3(-cheek * 0.7, y - 0.11, 0), v3(0, y - 0.125, 0), v3(cheek * 0.7, y - 0.11, 0), v3(cheek + 0.01, y - c, 0), v3(cheek + 0.01, y + c * 0.5, 0)], b.low ? 10 : 24), { w: 0.034, h: 0.018 }, { normal: v3(0, 0, 1) }); gun(i, y); }, traverses(180));
+      part('traverse', [0, 0.72, 0], (b, i) => { const y = yT - 0.72; fork(b, y, 0.3); gun(i, y); }, traverses(180));
       anchor('stand_point', [-0.2, 0, zb - 0.62]); mount(stack(0.65, 0, c / 2));
     }
-    if (!post) gun({ part }, yT);
+    if (!post && !slide) gun({ part }, yT);
   },
 });
 
 // ---------------------------------------------------------------- mortars
 weapon({
-  ...PLACED, id: 'mortar', label: 'Mortar', tags: 'siege artillery infantry bomb thrower fortress soldier',
-  params: [slider('length', 'Tube length', 0.45, 1.5, 0.72, 'mm'), slider('bore', 'Bore', 0.05, 0.3, 0.22, 'mm'), slider('aim', 'Looks up by', 45, 80, 55, '°', 1), choice('build', 'Build', ['Cast, on a timber bed', 'Tube, on two legs'])],
+  ...PLACED, id: 'mortar', label: 'Mortar', tags: 'siege artillery infantry bomb thrower fortress soldier ship bomb ketch',
+  params: [slider('length', 'Tube length', 0.45, 1.5, 0.72, 'mm'), slider('bore', 'Bore', 0.05, 0.3, 0.22, 'mm'), slider('aim', 'Looks up by', 45, 80, 55, '°', 1), choice('build', 'Build', ['Cast, on a timber bed', 'Tube, on two legs', 'Cast, on a turntable'])],
   slots: { tube: { label: 'Tube', mat: mat('bronze', '#8a6a3c') }, wood: { label: 'Bed', mat: mat('oldwood', '#6a5138') }, iron: { label: 'Fittings', mat: mat('iron') }, dark: { label: 'Inside', mat: mat('dark') } },
   styles: {
     siege: { label: 'Siege mortar', era: 'gunpowder' },
+    ship: { label: "Ship's mortar", era: 'gunpowder', params: { build: 2, length: 0.85, bore: 0.26, aim: 50 }, mats: { tube: mat('iron', '#2f2d2b'), wood: mat('paint', '#5a2a22') } },
     infantry: { label: 'Infantry mortar', era: 'wartime', params: { build: 1, length: 1.2, bore: 0.081, aim: 62 }, mats: { tube: mat('paint', '#4d523b'), iron: mat('paint', '#434834') } },
     modern: { label: 'Modern mortar', era: 'modern', params: { build: 1, length: 1.4, bore: 0.081, aim: 65 }, mats: { tube: mat('parkerized', '#34372f'), iron: mat('anodised', '#2b2e2a') } },
   },
   build({ g, p, part, mount, anchor }) {
     const c = p.bore, L = p.length, a = p.aim * D, seg = g.low ? 14 : g.detail === 'high' ? 44 : 32;
-    if (p.build === 0) {
-      const yT = 0.24 + c * 0.85, zm = L - c * 0.9, w = c * 0.92, th = 0.05 + c * 0.2, zf = Math.max(0.5, c * 2.6), zr = -Math.max(0.42, c * 2.2), n = c * 0.34; g.use('wood', { grain: 'z' }).both(() => g.box(w + th / 2, 0.12, (zf + zr) / 2, th, 0.24, zf - zr, 0.012)); g.box(0, 0.14, (zf + zr) / 2, w * 2 + 0.01, 0.16, zf - zr - 0.12, 0.01);
-      g.both(() => g.at({ x: w + th / 2 }, () => g.plate([[-c * 1.3, 0.22], [c * 1.3, 0.22], [c * 0.62, yT, 0.03], [-c * 0.62, yT, 0.03]], th * 0.92, { bevel: 0.006 }))); const zs = Math.min(zf - 0.1, zm * Math.cos(a) * 0.62 + c * 0.5); g.use('wood', { grain: 'x' }).box(0, 0.28, zs, w * 2, 0.16, 0.16, 0.012);
-      g.use('iron').both(() => { for (const z of [zf - 0.05, zr + 0.05]) g.box(w + th / 2, 0.123, z, th + 0.012, 0.246, 0.045, 0.004); for (const z of [zf - 0.16, zr + 0.16]) { g.at({ x: w + th + 0.006, y: 0.13, z }, () => { g.at({ y: -0.045, x: 0.016 }, () => g.torus(0.045, 0.01, { axis: 'x', seg: g.low ? 10 : 20 })); g.rod(-0.02, 0.026, 0.013, 0.013, { axis: 'x' }); }); } g.at({ x: w + th / 2 }, () => g.sweep(spline([v3(0, yT - 0.002, -c * 0.6), v3(0, yT + c * 0.1, -c * 0.44), v3(0, yT + n + 0.004, 0), v3(0, yT + c * 0.1, c * 0.44), v3(0, yT - 0.002, c * 0.6)], g.low ? 6 : 12), { w: th * 0.6, h: 0.01 })); });
-      part('elevate', [0, yT, 0], (b, i) => {
-        b.use('tube', { grain: 'z' }).lathe([[0, -c * 0.95], [0.45 * c, -c * 0.86], [0.78 * c, -c * 0.55], [0.88 * c, -c * 0.1], [0.88 * c, c * 0.35], [0.95 * c, c * 0.37], [0.95 * c, c * 0.52], [0.86 * c, c * 0.54], [0.8 * c, zm - c * 0.42], [0.86 * c, zm - c * 0.38], [0.92 * c, zm - c * 0.1], [0.88 * c, zm], [0.52 * c, zm], [0.5 * c, zm - c * 0.04], [0.5 * c, zm - L * 0.45], [0, zm - L * 0.45]], { seg }); b.rod(-w - th, w + th, n, n, { axis: 'x', seg: b.low ? 8 : 20 }); b.use('dark').at({ z: zm - L * 0.45 + 0.002 }, () => b.rod(0, 0.002, c * 0.498, c * 0.498, { seg }));
-        b.use('tube').sweep(spline([v3(-0.2 * c, 0.8 * c, c * 0.62), v3(-0.18 * c, 1.12 * c, c * 0.7), v3(0.18 * c, 1.12 * c, c * 0.7), v3(0.2 * c, 0.8 * c, c * 0.62)], b.low ? 6 : 14), c * 0.07); b.use('dark').at({ z: -c * 0.35 }, () => b.rod(c * 0.8, c * 0.87, c * 0.05, c * 0.05, { axis: 'y', seg: 8 }));
-        i.mount({ id: 'plain_muzzle', label: 'Muzzle', kind: 'cannon_muzzle', pos: [0, 0, zm], host: { r: 0.88 * c, bore: c / 2 } }); i.anchor('muzzle_point', [0, 0, zm]);
-      }, elevates(45, 80, p.aim), [-p.aim, 0, 0]);
-      anchor('stand_point', [-0.8, 0, zr]); mount({ id: 'tools', label: 'Side of the bed', kind: 'tools', pos: [w + th + 0.014, 0.17, 0], host: { len: (zf - zr) * 0.9, r: c / 2 } }); mount(stack(w + 0.8, 0, c / 2)); mount(front(1.4, 1.4));
+    if (p.build !== 1) {
+      const yT = 0.24 + c * 0.85, zm = L - c * 0.9, w = c * 0.92, th = 0.05 + c * 0.2, zf = Math.max(0.5, c * 2.6), zr = -Math.max(0.42, c * 2.2), n = c * 0.34;
+      const bed = (g: Builder, on: Inside) => {
+        g.use('wood', { grain: 'z' }).both(() => g.box(w + th / 2, 0.12, (zf + zr) / 2, th, 0.24, zf - zr, 0.012)); g.box(0, 0.14, (zf + zr) / 2, w * 2 + 0.01, 0.16, zf - zr - 0.12, 0.01);
+        g.both(() => g.at({ x: w + th / 2 }, () => g.plate([[-c * 1.3, 0.22], [c * 1.3, 0.22], [c * 0.62, yT, 0.03], [-c * 0.62, yT, 0.03]], th * 0.92, { bevel: 0.006 }))); const zs = Math.min(zf - 0.1, zm * Math.cos(a) * 0.62 + c * 0.5); g.use('wood', { grain: 'x' }).box(0, 0.28, zs, w * 2, 0.16, 0.16, 0.012);
+        g.use('iron').both(() => { for (const z of [zf - 0.05, zr + 0.05]) g.box(w + th / 2, 0.123, z, th + 0.012, 0.246, 0.045, 0.004); for (const z of [zf - 0.16, zr + 0.16]) { g.at({ x: w + th + 0.006, y: 0.13, z }, () => { g.at({ y: -0.045, x: 0.016 }, () => g.torus(0.045, 0.01, { axis: 'x', seg: g.low ? 10 : 20 })); g.rod(-0.02, 0.026, 0.013, 0.013, { axis: 'x' }); }); } g.at({ x: w + th / 2 }, () => g.sweep(spline([v3(0, yT - 0.002, -c * 0.6), v3(0, yT + c * 0.1, -c * 0.44), v3(0, yT + n + 0.004, 0), v3(0, yT + c * 0.1, c * 0.44), v3(0, yT - 0.002, c * 0.6)], g.low ? 6 : 12), { w: th * 0.6, h: 0.01 })); });
+        on.part('elevate', [0, yT, 0], (b, i) => {
+          b.use('tube', { grain: 'z' }).lathe([[0, -c * 0.95], [0.45 * c, -c * 0.86], [0.78 * c, -c * 0.55], [0.88 * c, -c * 0.1], [0.88 * c, c * 0.35], [0.95 * c, c * 0.37], [0.95 * c, c * 0.52], [0.86 * c, c * 0.54], [0.8 * c, zm - c * 0.42], [0.86 * c, zm - c * 0.38], [0.92 * c, zm - c * 0.1], [0.88 * c, zm], [0.52 * c, zm], [0.5 * c, zm - c * 0.04], [0.5 * c, zm - L * 0.45], [0, zm - L * 0.45]], { seg }); b.rod(-w - th, w + th, n, n, { axis: 'x', seg: b.low ? 8 : 20 }); b.use('dark').at({ z: zm - L * 0.45 + 0.002 }, () => b.rod(0, 0.002, c * 0.498, c * 0.498, { seg }));
+          b.use('tube').sweep(spline([v3(-0.2 * c, 0.8 * c, c * 0.62), v3(-0.18 * c, 1.12 * c, c * 0.7), v3(0.18 * c, 1.12 * c, c * 0.7), v3(0.2 * c, 0.8 * c, c * 0.62)], b.low ? 6 : 14), c * 0.07); b.use('dark').at({ z: -c * 0.35 }, () => b.rod(c * 0.8, c * 0.87, c * 0.05, c * 0.05, { axis: 'y', seg: 8 }));
+          i.mount({ id: 'plain_muzzle', label: 'Muzzle', kind: 'cannon_muzzle', pos: [0, 0, zm], host: { r: 0.88 * c, bore: c / 2 } }); i.anchor('muzzle_point', [0, 0, zm]);
+        }, elevates(45, 80, p.aim), [-p.aim, 0, 0]);
+        on.mount({ id: 'tools', label: 'Side of the bed', kind: 'tools', pos: [w + th + 0.014, 0.17, 0], host: { len: (zf - zr) * 0.9, r: c / 2 } });
+      };
+      if (p.build === 0) { bed(g, { part, mount, anchor }); anchor('stand_point', [-0.8, 0, zr]); mount(stack(w + 0.8, 0, c / 2)); mount(front(1.4, 1.4)); }
+      else { // turns on a round platform, as on the deck of a bomb ketch
+        const R = Math.hypot(w + th, Math.max(zf, -zr)) + 0.06, n = g.low ? 20 : 48; g.use('iron').lathe([[0, 0], [R + 0.05, 0], [R + 0.05, 0.03], [R - 0.05, 0.045], [0, 0.045]], { axis: 'y', seg: n });
+        part('traverse', [0, 0.04, 0], (b, i) => { b.use('wood', { grain: 'z', pattern: 'ribs', size: 0.12 }).rod(0, 0.1, R - 0.012, R - 0.012, { axis: 'y', seg: n }); b.use('iron').at({ y: 0.05 }, () => b.pipe(-0.03, 0.03, R, R - 0.02, { axis: 'y', seg: n })); b.at({ y: 0.096 }, () => bed(b, i)); }, traverses(180));
+        anchor('stand_point', [-R - 0.35, 0, zr]); mount(stack(R + 0.6, 0, c / 2));
+      }
     } else {
       // base plate, and on it everything that turns; the angle comes from the slider, because legs and tube tilt together
       const y0 = 0.075, R = 0.13 + c * 1.4, d = L * 0.7, py = y0 + d * Math.sin(a), pz = d * Math.cos(a), r = c * 0.56, ribs = g.low ? 4 : 8; g.use('iron').lathe([[0, 0], [R, 0], [R, 0.014], [R * 0.86, 0.022], [R * 0.36, 0.04], [0, 0.046]], { axis: 'y', seg: g.low ? 12 : 28 });

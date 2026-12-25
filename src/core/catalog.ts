@@ -31,4 +31,5 @@ import './attachments/furniture';
 import './attachments/second-guns';
 import './attachments/vintage';
 import './attachments/emplaced';
+import './attachments/shipboard';
 export { ATTACHMENTS, WEAPONS } from './registry';

@@ -28,7 +28,7 @@ npm start
 
 ## What is in it
 
-75 weapon types in 314 styles, and 149 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
+75 weapon types in 320 styles, and 154 attachments: from flint knives to modern rifles, launchers and a rotary gun, plus
 invented ones: modern sci-fi, classic sci-fi, steampunk and built from scrap. There are also grenades, a bottle with a
 rag, tools that end up as weapons, and a round, an empty case and a box for every calibre, plus loose magazines. A weapon is a **recipe**: type, style, seed and the sliders you moved. The same recipe always gives the same model and the same texture. Projects
 (`.armory`) are that recipe as JSON.
@@ -58,7 +58,22 @@ hand-held ones in a few ways:
 - Attachments of their own: shields, belts, rammer, bucket, tompion; and on the ground beside or in front of the gun
   ammunition, a powder keg, sandbags or gabions. Those are separate nodes too.
 
-The action names `traverse`, `elevate`, `roll` and `kick`, `min`, and the markers `stand_point` and `seat_point` are not
+### On a ship
+
+`cannon` has six guns for ships and `mortar` one. What goes with them is in `src/core/attachments/shipboard.ts`: breeching
+rope and tackles, gun port with a lid, shot rack, chain, bar and grape shot, match tub with a linstock.
+
+- **Ship's cannon, carronade, long chase gun, pirate cannon** stand on four small wheels and fire through a port. The mount
+  `port` is where the inside of the ship's side belongs, `ropes` holds the breeching rope. Its markers `rope_l` and
+  `rope_r` are the rings in the ship's side. For recoil, move the whole gun back; the rope is a separate node that stays.
+- **Deck cannon on a slide** (`cannon pivot`) has the measurements of BadShipyard's own cannon, so it can take its place: put
+  it at the node `cannon_1`. Their `cannon_1`, `cannon_1_carriage` and `cannon_1_barrel` are `traverse`, `carriage` and
+  `elevate` here, with the same pivots. Turn, raise and recoil values can be passed on as they are; mind the axes, theirs
+  turns to starboard for positive values. Keep it at its default sliders for this.
+- **Swivel gun for a rail** has its origin on top of the rail. Its `stand_point` is on a deck 85 cm lower.
+- `vent_point` on all cannons is where the match goes; `match_point` on the linstock is the burning end.
+
+The action names `traverse`, `elevate`, `roll` and `kick`, `min`, and the markers `stand_point`, `seat_point`, `vent_point`, `match_point`, `rope_l` and `rope_r` are not
 in the Noor Interchange spec yet. They are a proposal.
 
 ## Into AvatarLab

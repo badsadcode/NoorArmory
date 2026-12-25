@@ -55,6 +55,7 @@ export type MountKind =
   | 'sight_back' | 'sight_side' | 'sight_top' | 'lens_front' // on a sight: right behind it, beside its tube, on its roof, on the edge of its front lens
   | 'inlay'                                      // right side of a shoulder stock (sleeve.ts)
   | 'tang' | 'barrel_top' | 'barrel_clamp' | 'muzzle_clamp' | 'grip_foot' | 'lock' | 'winch' // on weapons from before rails (oldkit.ts); lock = over a flintlock, winch = rear end of a crossbow
+  | 'gun_ropes' | 'gun_port'                     // a ship's gun: ropes that hold it, the ship's side in front of it
   | 'cannon_muzzle' | 'shield' | 'belt' | 'tools' | 'stack' | 'front' // stationary guns (emplacement.ts): front of the mounting, left side of the receiver, side of the carriage, ground beside it, ground before it
   | 'mag_foot'                                   // under the floor plate of a magazine
   | 'bow_stab' | 'bow_sight' | 'bow_quiver' | 'bow_rest' | 'nock' | 'bolt' | 'stirrup' | 'staff_head';
